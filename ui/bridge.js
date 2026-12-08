@@ -110,15 +110,15 @@
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     const ov = document.createElement("div"); ov.className = "hdpi-ov";
     ov.innerHTML = '<div class="hdpi-sheet"><h3>Ayarlar <span class="x">✕</span></h3>'
-      + '<div class="hdpi-grp">Tema</div><div class="hdpi-th" id="hdpiTh"></div>'
+      + '<div class="hdpi-grp" id="hdpiThGrp">Tema</div><div class="hdpi-th" id="hdpiTh"></div>'
       + '<div class="hdpi-grp">Ağ</div>'
       + '<div class="hdpi-row"><div class="t">Bypass Modu<small id="hdpiModeSub"></small></div><div class="hdpi-pick" id="hdpiMode"></div></div>'
       + '<div class="hdpi-row"><div class="t">DNS<small>Güvenli çözümleyici</small></div><div class="hdpi-pick" id="hdpiDns"></div></div>'
       + '<div class="hdpi-row"><div class="t">Güvenli DNS<small>Şifreli DNS</small></div><div class="hdpi-sw" id="hdpiSwDns"></div></div>'
       + '<div class="hdpi-grp">Sistem</div>'
       + '<div class="hdpi-row"><div class="t">Açılışta başlat<small>Windows ile</small></div><div class="hdpi-sw" id="hdpiSwAuto"></div></div>'
-      + '<div class="hdpi-grp">Güncelleme</div>'
-      + '<div class="hdpi-row"><div class="t">Sürüm<small id="hdpiVer">—</small></div><div class="hdpi-pick" id="hdpiChk">Denetle</div></div>'
+      + '<div class="hdpi-grp" id="hdpiUpdGrp">Güncelleme</div>'
+      + '<div class="hdpi-row" id="hdpiUpdRow"><div class="t">Sürüm<small id="hdpiVer">—</small></div><div class="hdpi-pick" id="hdpiChk">Denetle</div></div>'
       + '<div class="hdpi-updmsg" id="hdpiUpdMsg"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", (e) => { if (e.target === ov || e.target.classList.contains("x")) ov.classList.remove("open"); });
@@ -164,6 +164,10 @@
     panel.querySelector("#hdpiDns").textContent = s.dns_name || "Cloudflare";
     panel.querySelector("#hdpiSwDns").classList.toggle("on", !!s.dns_enabled);
     panel.querySelector("#hdpiSwAuto").classList.toggle("on", !!s.autostart);
+    // Lite: one page and no updater, so the theme and update sections go.
+    const lite = s.edition === "lite";
+    ["#hdpiThGrp", "#hdpiTh", "#hdpiUpdGrp", "#hdpiUpdRow", "#hdpiUpdMsg"].forEach(q => {
+      const el = panel.querySelector(q); if (el) el.style.display = lite ? "none" : ""; });
     const ver = panel.querySelector("#hdpiVer"); if (ver) ver.textContent = s.version || "—";
   }
   function openSettings() { if (!panel) panel = buildPanel(); syncPanel(); panel.classList.add("open"); }

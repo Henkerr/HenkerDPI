@@ -206,6 +206,11 @@ check("config.APP_VERSION matches version_info.txt FileVersion",
 check("config.APP_VERSION matches setup.iss AppVersion",
       _iss_t is not None and _app == _iss_t,
       "APP_VERSION=%s setup.iss=%s" % (config.APP_VERSION, _iss))
+_lite = _version_in("version_info_lite.txt", r"'FileVersion',\s*'([0-9.]+)'")
+_lite_t = tuple(int(x) for x in _lite.split(".")[:3]) if _lite else None
+check("config.APP_VERSION matches version_info_lite.txt FileVersion",
+      _lite_t is not None and _app == _lite_t,
+      "APP_VERSION=%s version_info_lite=%s" % (config.APP_VERSION, _lite))
 
 # 5) WINDOWS NOTIFICATION HOOK — a click on the update notification must reach
 #    the updater. The hook wraps a PRIVATE pystray structure (Icon builds

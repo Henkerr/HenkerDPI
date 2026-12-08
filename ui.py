@@ -74,6 +74,9 @@ class Api:
 
 
 def _saved_theme():
+    if os.path.exists(os.path.join(HERE, "lite.edition")) or \
+            os.environ.get("HENKERDPI_EDITION", "").lower() == "lite":
+        return "lite"
     try:
         st = _call("get_state") or {}
         return st.get("theme", "mevcut")

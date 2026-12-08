@@ -135,6 +135,7 @@ python gui.py  # Must run as Administrator
 pip install -r requirements.txt -r requirements-build.txt
 python -m PyInstaller HenkerDPI.spec --clean -y
 # Output: dist/HenkerDPI.exe (version from version_info.txt, admin-manifested, WinDivert bundled)
+# Lite build: python -m PyInstaller HenkerDPI-Lite.spec --clean -y  ->  dist/HenkerDPI-Lite.exe
 ```
 
 ### Build Installer (Windows)

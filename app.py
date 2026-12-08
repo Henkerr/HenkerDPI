@@ -165,14 +165,18 @@ class Core:
             "dns_ip": config.DOH_PROVIDERS.get(dns, {}).get("ip", "1.1.1.1"),
             "dns_enabled": s.get("doh_enabled", True),
             "autostart": s.get("autostart", False),
-            "theme": s.get("theme", "mevcut"),
+            "theme": "lite" if config.IS_LITE else s.get("theme", "mevcut"),
+            "edition": config.EDITION,
             "version": config.APP_VERSION,
         }
 
     def set_mode(self, m):        self.settings["mode"] = m; self._save()
     def set_dns(self, d):         self.settings["doh_provider"] = d; self._save()
     def set_dns_enabled(self, b): self.settings["doh_enabled"] = bool(b); self._save()
-    def set_theme(self, tk):      self.settings["theme"] = tk; self._save(reload=False)
+    def set_theme(self, tk):
+        if config.IS_LITE:
+            return                        # Lite ships one page; there is nothing to switch to
+        self.settings["theme"] = tk; self._save(reload=False)
     def set_autostart(self, b):
         b = bool(b)
         if not sync_autostart_task(b) and b:
@@ -327,7 +331,7 @@ def _wire_updates(core, icon, lang):
     packaged Windows exe; a source run or macOS bundle cannot swap itself.
     """
     core._icon = icon                     # so an IPC apply_update can stop the tray
-    if not updater.can_self_update():
+    if config.IS_LITE or not updater.can_self_update():
         return
 
     def check_loop():
@@ -399,6 +403,8 @@ def _check_update_now(core):
     check_for_update returns None for BOTH "up to date" and "error", so
     updater.last_check_failed() (set by its own mark_checked) tells them apart.
     """
+    if config.IS_LITE:
+        return {"status": "none", "version": config.APP_VERSION}
     try:
         info = updater.check_for_update(force=True)
     except Exception:
@@ -416,7 +422,7 @@ def _check_update_now(core):
 
 def _start_apply(core):
     """Kick off the download+install in the background (called from the window)."""
-    if not getattr(core, "_update_info", None):
+    if config.IS_LITE or not getattr(core, "_update_info", None):
         return False
     if getattr(core, "_update_status", None) == "downloading":
         return True                       # already running — don't start twice

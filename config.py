@@ -26,6 +26,16 @@ GITHUB_REPO = "Henkerr/HenkerDPI"
 RELEASE_ASSET_NAME = ("HenkerDPI.exe" if os.name == "nt"
                       else "HenkerDPI-macOS-%s.dmg" % platform.machine())
 
+# Edition. The Lite build (HenkerDPI-Lite.spec) bundles a "lite.edition" marker
+# next to the code; the full build does not. Lite is the DPI engine with one
+# plain window: no theme picker, no game, no update check - so it also never
+# swaps itself for the full HenkerDPI.exe. HENKERDPI_EDITION=lite forces it for
+# a source run.
+_RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+IS_LITE = (os.environ.get("HENKERDPI_EDITION", "").lower() == "lite"
+           or os.path.exists(os.path.join(_RES_DIR, "lite.edition")))
+EDITION = "lite" if IS_LITE else "full"
+
 # PyInstaller onefile: __file__ points inside the ephemeral _MEIxxxx temp dir
 # Windows deletes on exit, so the exe's own directory is the pre-2.3 anchor.
 if getattr(sys, 'frozen', False):
