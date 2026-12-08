@@ -61,6 +61,7 @@
   const THEMES = [
     ["mevcut", "Mevcut", "#4d8bff"], ["console", "Console", "#2dd4bf"],
     ["bento", "Bento", "#38bdf8"], ["arcade", "Arcade", "#ff3d9a"], ["combat", "Combat", "#16a34a"],
+    ["lite", "Lite", "#3ddc84"],
   ];
   const DNS = [["cloudflare", "Cloudflare"], ["google", "Google"], ["quad9", "Quad9"]];
 
@@ -91,7 +92,7 @@
     .hdpi-sheet h3{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
     .hdpi-sheet h3 .x{cursor:pointer;color:#9499a6;font-weight:400}
     .hdpi-grp{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6d7280;margin:16px 0 8px}
-    .hdpi-th{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+    .hdpi-th{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
     .hdpi-th b{aspect-ratio:1;border-radius:9px;cursor:pointer;border:2px solid transparent;display:grid;
       place-items:center;font-size:8px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
     .hdpi-th b.on{border-color:#fff}
@@ -171,7 +172,7 @@
   // Window size per theme (frameless: content == window, no black surround).
   const THEME_SIZE = {
     mevcut: [408, 688], console: [416, 634], bento: [384, 616],
-    arcade: [416, 690], combat: [384, 616],
+    arcade: [416, 690], combat: [384, 616], lite: [380, 560],
   };
   // ---- live traffic graph, driven by REAL throughput (not a synthetic wave) ----
   // sample(rate) is fed the packets/sec measured each poll; idle => flat, busy => tall.

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HenkerDPI</title>
+<!-- Lite: the plainest theme. One button, one status line, nothing animated
+     except the button itself. Everything else lives behind the gear, in the
+     shared settings panel from bridge.js. No fonts, images or CSS files of its
+     own, so it is also the lightest page to load. -->
+<style>
+:root{--bg:#0a0b0d;--card:#141518;--line:#24262b;--fg:#f4f6f9;--fg2:#9499a6;--fg3:#6d7280;
+  --acc:#3ddc84;--acc-rgb:61,220,132}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.4 "Segoe UI",-apple-system,system-ui,sans-serif;
+  user-select:none;-webkit-user-select:none;overflow:hidden;
+  display:flex;flex-direction:column;padding-top:34px}
+.top{position:relative;height:44px;display:flex;align-items:center;justify-content:center}
+.wm{font-weight:700;font-size:20px;letter-spacing:.01em}
+.wm b{color:var(--acc);font-weight:700}
+.gear{position:absolute;right:12px;top:6px;width:34px;height:32px;border:none;border-radius:8px;
+  background:transparent;color:var(--fg2);cursor:pointer;display:grid;place-items:center}
+.gear:hover,.gear:focus-visible{background:var(--line);color:var(--fg);outline:none}
+.gear svg{width:19px;height:19px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:0 20px}
+.pwr{width:150px;height:150px;border-radius:50%;border:2px solid var(--line);background:var(--card);
+  color:var(--fg3);cursor:pointer;display:grid;place-items:center;transition:border-color .2s,color .2s,box-shadow .2s}
+.pwr svg{width:58px;height:58px}
+.pwr:hover,.pwr:focus-visible{border-color:var(--fg3);color:var(--fg2);outline:none}
+.pwr.on{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 8px rgba(var(--acc-rgb),.08),0 0 38px rgba(var(--acc-rgb),.28)}
+.pwr:disabled{opacity:.6;cursor:default}
+.st{text-align:center}
+.st h1{margin:0;font-size:19px;font-weight:700;color:var(--fg2)}
+.st.on h1{color:var(--fg)}
+.st p{margin:4px 0 0;font-size:12px;color:var(--fg3);min-height:17px}
+footer{display:flex;justify-content:center;gap:8px;padding:0 16px 18px;font-size:11.5px;color:var(--fg3)}
+footer span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 10px}
+</style>
+</head><body>
+<div class="top">
+  <div class="wm">HENKER<b>DPI</b></div>
+  <button class="gear" id="gear" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+</div>
+<main>
+  <button class="pwr" id="pwr" aria-label="Korumayı aç / kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
+  <div class="st" id="st"><h1 id="stT">Kapalı</h1><p id="stD">Açmak için dokun</p></div>
+</main>
+<footer><span id="fMode">Tüm siteler</span><span id="fDns">DNS: Cloudflare</span></footer>
+<script src="bridge.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n || 0).toLocaleString("tr-TR");
+function dur(sec) {
+  sec = Math.max(0, sec | 0);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? h + " sa " + m + " dk" : m ? m + " dk " + s + " sn" : s + " sn";
+}
+function render(s) {
+  const on = !!s.running;
+  $("pwr").classList.toggle("on", on);
+  $("pwr").setAttribute("aria-pressed", on ? "true" : "false");
+  $("st").classList.toggle("on", on);
+  $("stT").textContent = on ? "Koruma açık" : "Kapalı";
+  $("stD").textContent = on ? dur(s.uptime) + " · " + fmt(s.bypassed) + " bağlantı" : "Açmak için dokun";
+  $("fMode").textContent = s.mode === "all" ? "Tüm siteler" : "Seçili kategoriler";
+  $("fDns").textContent = s.dns_enabled ? "DNS: " + (s.dns_name || "Cloudflare") : "DNS: sistem";
+}
+const P = HDPI.poll(render);
+$("pwr").addEventListener("click", async () => {
+  const b = $("pwr"); if (b.disabled) return;
+  b.disabled = true;
+  try { await HDPI.toggle(); } catch (e) {}
+  b.disabled = false; P.tick();
+});
+$("gear").addEventListener("click", () => HDPI.openSettings());
+</script>
+</body></html>

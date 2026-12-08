@@ -7,6 +7,16 @@ each one publishes the SHA-256 of its assets.
 
 ---
 
+## Unreleased
+
+### Added
+- **A sixth theme, Lite.** The plainest window: one power button, one status
+  line (uptime and bypassed connections) and the current mode and DNS. Every
+  setting stays behind the gear, in the shared settings panel. It loads no
+  fonts, images or stylesheets of its own. Pick it from any theme's theme row.
+
+---
+
 ## 3.0.5 — 2026-09-28
 
 Bug fix

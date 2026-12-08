@@ -21,7 +21,7 @@ IPC = ("127.0.0.1", 47654)
 # THEME_SIZE in ui/bridge.js, which resizes on theme switches.
 SIZES = {
     "mevcut": (408, 688), "console": (416, 634), "bento": (384, 616),
-    "arcade": (416, 690), "combat": (384, 616),
+    "arcade": (416, 690), "combat": (384, 616), "lite": (380, 560),
 }
 DEFAULT_SIZE = (408, 664)
 
