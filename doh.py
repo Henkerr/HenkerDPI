@@ -186,11 +186,17 @@ Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
     $cfg = Get-NetIPConfiguration -InterfaceIndex $ad.ifIndex -ErrorAction SilentlyContinue
     $gw = $null; if ($cfg -and $cfg.IPv4DefaultGateway) { $gw = $cfg.IPv4DefaultGateway.NextHop }
     $gw6 = $null; if ($cfg -and $cfg.IPv6DefaultGateway) { $gw6 = $cfg.IPv6DefaultGateway.NextHop }
+    # A tethered/mobile link often has a global IPv6 address and carrier IPv6 DNS
+    # but no IPv6 default route entry Get-NetIPConfiguration reports; Windows then
+    # still asks that carrier resolver (which poisons blocked names) over IPv6.
+    $ga6 = Get-NetIPAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv6 -ErrorAction SilentlyContinue |
+      Where-Object { $_.IPAddress -notlike 'fe80*' -and $_.IPAddress -ne '::1' -and $_.PrefixOrigin -ne 'WellKnown' } |
+      Select-Object -First 1
     if ($gw) {
       $guid = $ad.InterfaceGuid
       $v4 = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\$guid" -Name NameServer -ErrorAction SilentlyContinue).NameServer
       $v6 = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces\$guid" -Name NameServer -ErrorAction SilentlyContinue).NameServer
-      $out += [PSCustomObject]@{ name = $ad.Name; guid = "$guid"; v4 = "$v4"; v6 = "$v6"; has6 = [bool]$gw6 }
+      $out += [PSCustomObject]@{ name = $ad.Name; guid = "$guid"; v4 = "$v4"; v6 = "$v6"; has6 = ([bool]$gw6 -or [bool]$ga6) }
     }
   }
 ConvertTo-Json @($out) -Compress

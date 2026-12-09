@@ -61,6 +61,7 @@
   const THEMES = [
     ["mevcut", "Mevcut", "#4d8bff"], ["console", "Console", "#2dd4bf"],
     ["bento", "Bento", "#38bdf8"], ["arcade", "Arcade", "#ff3d9a"], ["combat", "Combat", "#16a34a"],
+    ["lite", "Lite", "#3ddc84"],
   ];
   const DNS = [["cloudflare", "Cloudflare"], ["google", "Google"], ["quad9", "Quad9"]];
 
@@ -91,7 +92,7 @@
     .hdpi-sheet h3{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
     .hdpi-sheet h3 .x{cursor:pointer;color:#9499a6;font-weight:400}
     .hdpi-grp{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6d7280;margin:16px 0 8px}
-    .hdpi-th{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+    .hdpi-th{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
     .hdpi-th b{aspect-ratio:1;border-radius:9px;cursor:pointer;border:2px solid transparent;display:grid;
       place-items:center;font-size:8px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
     .hdpi-th b.on{border-color:#fff}
@@ -109,15 +110,15 @@
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     const ov = document.createElement("div"); ov.className = "hdpi-ov";
     ov.innerHTML = '<div class="hdpi-sheet"><h3>Ayarlar <span class="x">✕</span></h3>'
-      + '<div class="hdpi-grp">Tema</div><div class="hdpi-th" id="hdpiTh"></div>'
+      + '<div class="hdpi-grp" id="hdpiThGrp">Tema</div><div class="hdpi-th" id="hdpiTh"></div>'
       + '<div class="hdpi-grp">Ağ</div>'
       + '<div class="hdpi-row"><div class="t">Bypass Modu<small id="hdpiModeSub"></small></div><div class="hdpi-pick" id="hdpiMode"></div></div>'
       + '<div class="hdpi-row"><div class="t">DNS<small>Güvenli çözümleyici</small></div><div class="hdpi-pick" id="hdpiDns"></div></div>'
       + '<div class="hdpi-row"><div class="t">Güvenli DNS<small>Şifreli DNS</small></div><div class="hdpi-sw" id="hdpiSwDns"></div></div>'
       + '<div class="hdpi-grp">Sistem</div>'
       + '<div class="hdpi-row"><div class="t">Açılışta başlat<small>Windows ile</small></div><div class="hdpi-sw" id="hdpiSwAuto"></div></div>'
-      + '<div class="hdpi-grp">Güncelleme</div>'
-      + '<div class="hdpi-row"><div class="t">Sürüm<small id="hdpiVer">—</small></div><div class="hdpi-pick" id="hdpiChk">Denetle</div></div>'
+      + '<div class="hdpi-grp" id="hdpiUpdGrp">Güncelleme</div>'
+      + '<div class="hdpi-row" id="hdpiUpdRow"><div class="t">Sürüm<small id="hdpiVer">—</small></div><div class="hdpi-pick" id="hdpiChk">Denetle</div></div>'
       + '<div class="hdpi-updmsg" id="hdpiUpdMsg"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", (e) => { if (e.target === ov || e.target.classList.contains("x")) ov.classList.remove("open"); });
@@ -163,6 +164,10 @@
     panel.querySelector("#hdpiDns").textContent = s.dns_name || "Cloudflare";
     panel.querySelector("#hdpiSwDns").classList.toggle("on", !!s.dns_enabled);
     panel.querySelector("#hdpiSwAuto").classList.toggle("on", !!s.autostart);
+    // Lite: one page and no updater, so the theme and update sections go.
+    const lite = s.edition === "lite";
+    ["#hdpiThGrp", "#hdpiTh", "#hdpiUpdGrp", "#hdpiUpdRow", "#hdpiUpdMsg"].forEach(q => {
+      const el = panel.querySelector(q); if (el) el.style.display = lite ? "none" : ""; });
     const ver = panel.querySelector("#hdpiVer"); if (ver) ver.textContent = s.version || "—";
   }
   function openSettings() { if (!panel) panel = buildPanel(); syncPanel(); panel.classList.add("open"); }
@@ -171,7 +176,7 @@
   // Window size per theme (frameless: content == window, no black surround).
   const THEME_SIZE = {
     mevcut: [408, 688], console: [416, 634], bento: [384, 616],
-    arcade: [416, 690], combat: [384, 616],
+    arcade: [416, 690], combat: [384, 616], lite: [380, 560],
   };
   // ---- live traffic graph, driven by REAL throughput (not a synthetic wave) ----
   // sample(rate) is fed the packets/sec measured each poll; idle => flat, busy => tall.

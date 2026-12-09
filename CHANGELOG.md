@@ -7,6 +7,21 @@ each one publishes the SHA-256 of its assets.
 
 ---
 
+## Unreleased
+
+### Added
+- **A sixth theme, Lite.** The plainest window: one power button, one status
+  line (uptime and bypassed connections) and the current mode and DNS. Every
+  setting stays behind the gear, in the shared settings panel. It loads no
+  fonts, images or stylesheets of its own. Pick it from any theme's theme row.
+- **HenkerDPI Lite (`HenkerDPI-Lite.exe`).** A second Windows build from the
+  same code: the same engine, with only the Lite window. It has no theme picker,
+  no game and no update check, and it never replaces itself with the full exe.
+  Settings keep mode, DNS and start-with-Windows. Built from
+  `HenkerDPI-Lite.spec` and published next to `HenkerDPI.exe`.
+
+---
+
 ## 3.0.5 — 2026-09-28
 
 Bug fix

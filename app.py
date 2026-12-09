@@ -165,14 +165,18 @@ class Core:
             "dns_ip": config.DOH_PROVIDERS.get(dns, {}).get("ip", "1.1.1.1"),
             "dns_enabled": s.get("doh_enabled", True),
             "autostart": s.get("autostart", False),
-            "theme": s.get("theme", "mevcut"),
+            "theme": "lite" if config.IS_LITE else s.get("theme", "mevcut"),
+            "edition": config.EDITION,
             "version": config.APP_VERSION,
         }
 
     def set_mode(self, m):        self.settings["mode"] = m; self._save()
     def set_dns(self, d):         self.settings["doh_provider"] = d; self._save()
     def set_dns_enabled(self, b): self.settings["doh_enabled"] = bool(b); self._save()
-    def set_theme(self, tk):      self.settings["theme"] = tk; self._save(reload=False)
+    def set_theme(self, tk):
+        if config.IS_LITE:
+            return                        # Lite ships one page; there is nothing to switch to
+        self.settings["theme"] = tk; self._save(reload=False)
     def set_autostart(self, b):
         b = bool(b)
         if not sync_autostart_task(b) and b:
@@ -309,7 +313,55 @@ def run_tray(core):
     )
     icon = pystray.Icon("HenkerDPI", _tray_image(), "HenkerDPI", menu)
     _wire_updates(core, icon, lang)
+    _wire_endsession(core, icon)
     icon.run()
+
+
+_WM_ENDSESSION = 0x0016
+
+
+def _wire_endsession(core, icon):
+    """Exit promptly when Windows shuts down or logs the user off.
+
+    A onefile build runs as a bootloader parent plus the real app. At shutdown
+    the parent blocks the system ("PyInstaller Onefile Hidden Window - Needs to
+    remove its temporary files") until the app exits, and an app that ignores
+    WM_ENDSESSION never does, so every shutdown stalls on a "restart anyway"
+    prompt. Stop the engine (restores DNS) within a short bound, then leave.
+    Private pystray API: any failure leaves the old behaviour.
+    """
+    if os.name != "nt":
+        return
+    try:
+        handlers = icon._message_handlers
+    except Exception:
+        return
+
+    def on_endsession(wparam, lparam):
+        if not wparam:          # shutdown was cancelled by another app
+            return 0
+
+        def _stop():
+            try:
+                core.stop()
+            except Exception:
+                pass
+
+        th = threading.Thread(target=_stop, daemon=True)
+        th.start()
+        th.join(3.0)
+        global _ui_proc
+        if _ui_proc and _ui_proc.poll() is None:
+            try:
+                _ui_proc.terminate()
+            except Exception:
+                pass
+        os._exit(0)
+
+    try:
+        handlers[_WM_ENDSESSION] = on_endsession
+    except Exception:
+        pass
 
 
 # Windows delivers the tray callback with this lparam when the user CLICKS a
@@ -327,7 +379,7 @@ def _wire_updates(core, icon, lang):
     packaged Windows exe; a source run or macOS bundle cannot swap itself.
     """
     core._icon = icon                     # so an IPC apply_update can stop the tray
-    if not updater.can_self_update():
+    if config.IS_LITE or not updater.can_self_update():
         return
 
     def check_loop():
@@ -399,6 +451,8 @@ def _check_update_now(core):
     check_for_update returns None for BOTH "up to date" and "error", so
     updater.last_check_failed() (set by its own mark_checked) tells them apart.
     """
+    if config.IS_LITE:
+        return {"status": "none", "version": config.APP_VERSION}
     try:
         info = updater.check_for_update(force=True)
     except Exception:
@@ -416,7 +470,7 @@ def _check_update_now(core):
 
 def _start_apply(core):
     """Kick off the download+install in the background (called from the window)."""
-    if not getattr(core, "_update_info", None):
+    if config.IS_LITE or not getattr(core, "_update_info", None):
         return False
     if getattr(core, "_update_status", None) == "downloading":
         return True                       # already running — don't start twice
