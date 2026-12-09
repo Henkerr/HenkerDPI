@@ -313,7 +313,55 @@ def run_tray(core):
     )
     icon = pystray.Icon("HenkerDPI", _tray_image(), "HenkerDPI", menu)
     _wire_updates(core, icon, lang)
+    _wire_endsession(core, icon)
     icon.run()
+
+
+_WM_ENDSESSION = 0x0016
+
+
+def _wire_endsession(core, icon):
+    """Exit promptly when Windows shuts down or logs the user off.
+
+    A onefile build runs as a bootloader parent plus the real app. At shutdown
+    the parent blocks the system ("PyInstaller Onefile Hidden Window - Needs to
+    remove its temporary files") until the app exits, and an app that ignores
+    WM_ENDSESSION never does, so every shutdown stalls on a "restart anyway"
+    prompt. Stop the engine (restores DNS) within a short bound, then leave.
+    Private pystray API: any failure leaves the old behaviour.
+    """
+    if os.name != "nt":
+        return
+    try:
+        handlers = icon._message_handlers
+    except Exception:
+        return
+
+    def on_endsession(wparam, lparam):
+        if not wparam:          # shutdown was cancelled by another app
+            return 0
+
+        def _stop():
+            try:
+                core.stop()
+            except Exception:
+                pass
+
+        th = threading.Thread(target=_stop, daemon=True)
+        th.start()
+        th.join(3.0)
+        global _ui_proc
+        if _ui_proc and _ui_proc.poll() is None:
+            try:
+                _ui_proc.terminate()
+            except Exception:
+                pass
+        os._exit(0)
+
+    try:
+        handlers[_WM_ENDSESSION] = on_endsession
+    except Exception:
+        pass
 
 
 # Windows delivers the tray callback with this lparam when the user CLICKS a
