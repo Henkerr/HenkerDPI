@@ -42,7 +42,6 @@ The two builds reach that same result differently, because the platforms allow d
 - **8 Preset Categories** — Social Media, Discord, Video/Streaming, Knowledge/Wiki, Developer, News/Media, VPN/Proxy, AI Services
 - **Secure DNS** — Redirects system DNS to Cloudflare, Google, or Quad9 to bypass ISP DNS hijacking/blocking, with automatic cross-provider fallback
 - **Custom Domains** — Add any domain to the bypass list
-- **4 Themes** — Graphite, Iris, Halcyon, Obsidian
 - **8 Languages** — English, Turkish, Hindi, Japanese, Chinese, Russian, German, Danish
 - **Tray / menu bar** — Closing the window leaves it running in the Windows tray or the macOS menu bar
 - **Autostart** — A Windows scheduled task, or a macOS login item. On a Mac a second switch decides
@@ -84,7 +83,7 @@ By default HenkerDPI bypasses **IPv4 traffic only** — the proven, drop-free pa
 
 Download **`HenkerDPI.exe`** from [Releases](../../releases) and run it **as Administrator** (right-click → *Run as administrator*). A single file, no installation; the WinDivert driver is bundled inside.
 
-**Lite edition:** `HenkerDPI-Lite.exe` (on the same release) is the same engine with only the DPI bypass: one fixed look, no theme picker and no self-updater. It is also a single portable file; run it as Administrator. Each release publishes its SHA-256 as `HenkerDPI-Lite.exe.sha256`.
+**Lite edition:** `HenkerDPI-Lite.exe` (on the same release) is the same engine in a smaller, plainer window, without the self-updater. It is also a single portable file; run it as Administrator. Each release publishes its SHA-256 as `HenkerDPI-Lite.exe.sha256`.
 
 ### macOS
 

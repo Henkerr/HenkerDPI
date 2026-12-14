@@ -55,7 +55,7 @@ jobs:
         run: python -m PyInstaller HenkerDPI-webview.spec --clean -y
 
       - name: Build the Lite exe
-        # Same engine, one plain window, no theme picker, no game, no updater.
+        # Same engine, a smaller plain window, no updater.
         # It never self-updates, so its asset name is free to differ.
         run: python -m PyInstaller HenkerDPI-Lite.spec --clean -y
 

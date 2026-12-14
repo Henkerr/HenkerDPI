@@ -70,10 +70,6 @@ header .sp{flex:1}
 .mset-hd{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:600}
 .mset-hd .x{cursor:pointer;color:var(--fg2);border:1px solid var(--border);background:var(--card);border-radius:8px;width:30px;height:30px;display:grid;place-items:center;font-size:13px}
 .mset-grp{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg3);margin:15px 0 8px}
-.mset-th{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
-.mset-th b{aspect-ratio:1;border-radius:10px;cursor:pointer;border:2px solid transparent;display:grid;place-items:center;
-  font-size:8px;font-weight:700;color:#fff;text-align:center;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.55)}
-.mset-th b.on{border-color:var(--fg);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 45%,transparent)}
 .mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #1a1d26}
 .mrow .l{font-size:13px;font-weight:600;color:#e7ebf2}
 .mrow .l small{display:block;font-size:11px;color:var(--fg3);font-weight:400;margin-top:1px}
@@ -120,7 +116,6 @@ header .sp{flex:1}
 
 <div class="mset" id="mset"><div class="mset-card">
   <div class="mset-hd"><span>Ayarlar</span><button class="x" id="msetClose">&times;</button></div>
-  <div class="mset-grp">Tema</div><div class="mset-th" id="mTh"></div>
   <div class="mset-grp">Ağ</div>
   <div class="mrow"><div class="l">Bypass Modu<small id="mModeSub">Tüm siteler</small></div><div class="mchip" id="mMode"><span class="on">Tümü</span><span>Seçili</span></div></div>
   <div class="mrow"><div class="l">DNS<small>Güvenli çözümleyici</small></div><div class="mmenu" id="mDns">Cloudflare</div></div>
@@ -142,8 +137,6 @@ const graph=HDPI.makeGraph($("spark"), "#4d8bff", "77,139,255");
 let lastTot=0;
 
 /* ---- state ---- */
-function buildTh(el){HDPI.THEMES.forEach(([k,name,col])=>{const b=document.createElement("b");b.style.background=col;b.textContent=name;b.dataset.k=k;b.addEventListener("click",()=>HDPI.nav(k));el.appendChild(b);});}
-buildTh($("mTh"));
 function render(s){
   const on=s.running;
   $("orb").classList.toggle("on",on);
@@ -157,7 +150,6 @@ function render(s){
   let rate=0; if(on){ const tot=(s.bypassed||0)+(s.passed||0); rate=Math.max(0,tot-lastTot); lastTot=tot; } else lastTot=0;
   graph.sample(on?rate:0);
   // settings mirror
-  $("mTh").querySelectorAll("b").forEach(b=>b.classList.toggle("on",b.dataset.k===s.theme));
   $("mMode").querySelectorAll("span").forEach(sp=>sp.classList.toggle("on",(sp.textContent.trim()==="Tümü")===(s.mode==="all")));
   $("mModeSub").textContent=s.mode==="all"?"Tüm siteler":"Seçili kategoriler";
   setTxt($("mDns"), s.dns_name||"Cloudflare");

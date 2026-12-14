@@ -166,7 +166,7 @@ class Core:
             "dns_ip": config.DOH_PROVIDERS.get(dns, {}).get("ip", "1.1.1.1"),
             "dns_enabled": s.get("doh_enabled", True),
             "autostart": s.get("autostart", False),
-            "theme": "lite" if config.IS_LITE else s.get("theme", "mevcut"),
+            "theme": "lite" if config.IS_LITE else "mevcut",   # one page per edition
             "edition": config.EDITION,
             "version": config.APP_VERSION,
         }
@@ -175,9 +175,7 @@ class Core:
     def set_dns(self, d):         self.settings["doh_provider"] = d; self._save()
     def set_dns_enabled(self, b): self.settings["doh_enabled"] = bool(b); self._save()
     def set_theme(self, tk):
-        if config.IS_LITE:
-            return                        # Lite ships one page; there is nothing to switch to
-        self.settings["theme"] = tk; self._save(reload=False)
+        return                            # one page per edition; kept so old pages' calls are harmless
     def set_autostart(self, b):
         b = bool(b)
         if not sync_autostart_task(b) and b:

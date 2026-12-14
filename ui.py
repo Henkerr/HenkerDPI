@@ -7,7 +7,7 @@ memory is held while HenkerDPI sits in the tray.
 
 The window is FRAMELESS (no OS titlebar): the page draws its own min/close chrome
 (bridge.js) and is dragged via a `pywebview-drag-region` strip. It opens sized to
-the saved theme so the app fills its frame with no black surround.
+its one page so the app fills its frame with no black surround.
 """
 import os, sys, json, socket
 import webview
@@ -17,12 +17,9 @@ UI_DIR = os.path.join(HERE, "ui")
 ICON = os.path.join(HERE, "icon.ico")
 IPC = ("127.0.0.1", 47654)
 
-# Frameless window size per theme (content == window). Keep in sync with
-# THEME_SIZE in ui/bridge.js, which resizes on theme switches.
-SIZES = {
-    "mevcut": (408, 688), "console": (416, 634), "bento": (384, 616),
-    "arcade": (416, 690), "combat": (384, 616), "lite": (380, 560),
-}
+# Frameless window size per page (content == window). Keep in sync with
+# THEME_SIZE in ui/bridge.js. The full edition has one page (mevcut), Lite has lite.
+SIZES = {"mevcut": (408, 688), "lite": (380, 560)}
 DEFAULT_SIZE = (408, 664)
 
 WIN = None
@@ -77,11 +74,9 @@ def _saved_theme():
     if os.path.exists(os.path.join(HERE, "lite.edition")) or \
             os.environ.get("HENKERDPI_EDITION", "").lower() == "lite":
         return "lite"
-    try:
-        st = _call("get_state") or {}
-        return st.get("theme", "mevcut")
-    except Exception:
-        return "mevcut"
+    # Earlier versions saved a theme choice (console, bento, ...); those pages are
+    # gone, so the full edition always opens mevcut whatever settings.json says.
+    return "mevcut"
 
 
 # ------------------------------------------------------------ WebView2 guard

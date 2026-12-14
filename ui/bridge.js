@@ -1,4 +1,4 @@
-/* Shared HenkerDPI web bridge + settings/theme panel.
+/* Shared HenkerDPI web bridge + settings panel.
    Every theme page includes this. Live data comes from the engine via
    window.pywebview.api (real) or a localStorage-backed mock (browser preview).
    The real api is chosen PER CALL, so it works even though pywebview injects
@@ -58,15 +58,9 @@
     cb(); // plain browser: mock is ready now
   }
 
-  const THEMES = [
-    ["mevcut", "Mevcut", "#4d8bff"], ["console", "Console", "#2dd4bf"],
-    ["bento", "Bento", "#38bdf8"], ["arcade", "Arcade", "#ff3d9a"], ["combat", "Combat", "#16a34a"],
-    ["lite", "Lite", "#3ddc84"],
-  ];
   const DNS = [["cloudflare", "Cloudflare"], ["google", "Google"], ["quad9", "Quad9"]];
 
   const getState = () => Promise.resolve(T().get_state());
-  const nav = (theme) => Promise.resolve(T().set_theme(theme)).then(() => { location.href = theme + ".html"; });
 
   // ---- visibility-aware polling (pauses in tray to save CPU) ----
   function poll(render) {
@@ -79,7 +73,7 @@
     return { start, stop, tick };
   }
 
-  // ---- shared settings + theme panel (injected once; any theme's gear opens it) ----
+  // ---- shared settings panel (injected once; the page's gear opens it) ----
   let panel = null;
   function buildPanel() {
     const css = `
@@ -92,10 +86,6 @@
     .hdpi-sheet h3{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
     .hdpi-sheet h3 .x{cursor:pointer;color:#9499a6;font-weight:400}
     .hdpi-grp{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6d7280;margin:16px 0 8px}
-    .hdpi-th{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
-    .hdpi-th b{aspect-ratio:1;border-radius:9px;cursor:pointer;border:2px solid transparent;display:grid;
-      place-items:center;font-size:8px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
-    .hdpi-th b.on{border-color:#fff}
     .hdpi-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #24262b}
     .hdpi-row .t{font-size:13px;font-weight:600}.hdpi-row small{display:block;font-size:11px;color:#6d7280;font-weight:400}
     .hdpi-pick{background:#0e1014;border:1px solid #24262b;border-radius:8px;padding:8px 11px;cursor:pointer;font-size:13px}
@@ -107,7 +97,6 @@
     ensureUpdCss();
     const ov = document.createElement("div"); ov.className = "hdpi-ov";
     ov.innerHTML = '<div class="hdpi-sheet"><h3>Ayarlar <span class="x">✕</span></h3>'
-      + '<div class="hdpi-grp" id="hdpiThGrp">Tema</div><div class="hdpi-th" id="hdpiTh"></div>'
       + '<div class="hdpi-grp">Ağ</div>'
       + '<div class="hdpi-row"><div class="t">Bypass Modu<small id="hdpiModeSub"></small></div><div class="hdpi-pick" id="hdpiMode"></div></div>'
       + '<div class="hdpi-row"><div class="t">DNS<small>Güvenli çözümleyici</small></div><div class="hdpi-pick" id="hdpiDns"></div></div>'
@@ -119,9 +108,6 @@
       + '<div class="hdpi-updmsg" id="hdpiUpdMsg"></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", (e) => { if (e.target === ov || e.target.classList.contains("x")) ov.classList.remove("open"); });
-    const th = ov.querySelector("#hdpiTh");
-    THEMES.forEach(([k, name, col]) => { const b = document.createElement("b"); b.style.background = col; b.textContent = name; b.dataset.k = k;
-      b.addEventListener("click", () => nav(k)); th.appendChild(b); });
     ov.querySelector("#hdpiMode").addEventListener("click", async () => { const s = await getState(); await T().set_mode(s.mode === "all" ? "selective" : "all"); syncPanel(); });
     ov.querySelector("#hdpiDns").addEventListener("click", async () => { const s = await getState(); const i = DNS.findIndex(d => d[0] === s.dns); await T().set_dns(DNS[(i + 1) % DNS.length][0]); syncPanel(); });
     ov.querySelector("#hdpiSwDns").addEventListener("click", async (e) => { e.currentTarget.classList.toggle("on"); await T().set_dns_enabled(e.currentTarget.classList.contains("on")); });
@@ -177,26 +163,23 @@
   }
   async function syncPanel() {
     if (!panel) return; const s = await getState();
-    panel.querySelectorAll("#hdpiTh b").forEach(b => b.classList.toggle("on", b.dataset.k === s.theme));
     panel.querySelector("#hdpiMode").textContent = s.mode === "all" ? "Tümü" : "Seçili";
     panel.querySelector("#hdpiModeSub").textContent = s.mode === "all" ? "Tüm siteler" : "Seçili kategoriler";
     panel.querySelector("#hdpiDns").textContent = s.dns_name || "Cloudflare";
     panel.querySelector("#hdpiSwDns").classList.toggle("on", !!s.dns_enabled);
     panel.querySelector("#hdpiSwAuto").classList.toggle("on", !!s.autostart);
-    // Lite: one page and no updater, so the theme and update sections go.
+    // Lite has no updater, so the update section goes.
     const lite = s.edition === "lite";
-    ["#hdpiThGrp", "#hdpiTh", "#hdpiUpdGrp", "#hdpiUpdRow", "#hdpiUpdMsg"].forEach(q => {
+    ["#hdpiUpdGrp", "#hdpiUpdRow", "#hdpiUpdMsg"].forEach(q => {
       const el = panel.querySelector(q); if (el) el.style.display = lite ? "none" : ""; });
     const ver = panel.querySelector("#hdpiVer"); if (ver) ver.textContent = s.version || "—";
   }
   function openSettings() { if (!panel) panel = buildPanel(); syncPanel(); panel.classList.add("open"); }
 
   // ---- frameless window chrome: custom min/close + drag strip (no OS titlebar) ----
-  // Window size per theme (frameless: content == window, no black surround).
-  const THEME_SIZE = {
-    mevcut: [408, 688], console: [416, 634], bento: [384, 616],
-    arcade: [416, 690], combat: [384, 616], lite: [380, 560],
-  };
+  // Window size per page (frameless: content == window, no black surround).
+  // Full edition = mevcut, Lite edition = lite. Keep in sync with ui.SIZES.
+  const THEME_SIZE = { mevcut: [408, 688], lite: [380, 560] };
   // ---- live traffic graph, driven by REAL throughput (not a synthetic wave) ----
   // sample(rate) is fed the packets/sec measured each poll; idle => flat, busy => tall.
   function makeGraph(cvs, lineHex, rgb) {
@@ -321,7 +304,7 @@
   whenReady(function () { getState().then(function (s) { const z = THEME_SIZE[s && s.theme]; if (z) resizeTo(z[0], z[1]); }).catch(function () {}); });
 
   window.HDPI = {
-    THEMES, DNS, THEME_SIZE, getState, poll, nav, openSettings, mountUpdate, whenReady, makeGraph,
+    DNS, THEME_SIZE, getState, poll, openSettings, mountUpdate, whenReady, makeGraph,
     winMin, winClose, resizeTo,
     getLog: (n) => Promise.resolve(T().get_log ? T().get_log(n) : []),
     toggle: () => T().toggle(), setMode: (m) => T().set_mode(m), setDns: (d) => T().set_dns(d),

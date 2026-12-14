@@ -9,7 +9,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[
-        ('ui', 'ui'),                 # all 5 theme pages + bridge.js + css + logo
+        ('ui', 'ui'),                 # mevcut page + bridge.js + logo (lite.html is unused here)
         ('icon.ico', '.'),
         ('icon.png', '.'),
         ('licenses', 'licenses'),

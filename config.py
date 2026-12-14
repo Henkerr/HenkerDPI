@@ -28,7 +28,7 @@ RELEASE_ASSET_NAME = ("HenkerDPI.exe" if os.name == "nt"
 
 # Edition. The Lite build (HenkerDPI-Lite.spec) bundles a "lite.edition" marker
 # next to the code; the full build does not. Lite is the DPI engine with one
-# plain window: no theme picker, no game, no update check - so it also never
+# plain window and no update check - so it also never
 # swaps itself for the full HenkerDPI.exe. HENKERDPI_EDITION=lite forces it for
 # a source run.
 _RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))

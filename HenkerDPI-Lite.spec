@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # HenkerDPI Lite: the same engine and core (app.py) as HenkerDPI-webview.spec,
 # with one plain window and nothing else. Only the Lite page and the bridge are
-# bundled - no other themes, no game - and the "lite.edition" marker makes
+# bundled, and the "lite.edition" marker makes
 # config.IS_LITE true, which pins the Lite page and turns the updater off (a
 # Lite exe must never replace itself with the full HenkerDPI.exe).
 
