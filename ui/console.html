@@ -37,10 +37,12 @@ figure figcaption{display:none}
         <div class="row"><div class="rl"><b>Açılışta başlat</b><small>Windows ile birlikte</small></div><div class="rr"><span class="sw on" id="conSwAuto"></span></div></div>
         <div class="row"><div class="rl"><b>RST koruması</b><small>ISP reset paketlerini düşür</small></div><div class="rr"><span class="sw" id="conSwRst"></span></div></div>
         <div class="row"><div class="rl"><b>Tema</b></div><div class="rr"><span class="dots" id="conThemeDots"><i data-k="mevcut" style="background:#4d8bff"></i><i data-k="console" class="sel" style="background:#2DD4BF"></i><i data-k="bento" style="background:#38bdf8"></i><i data-k="arcade" style="background:#ff3d9a"></i><i data-k="combat" style="background:#16a34a"></i></span></div></div>
+        <div class="row"><div class="rl"><b>Sürüm</b><small id="conVer">—</small></div><div class="rr"><span class="menu" id="conChk">Denetle</span></div></div>
+        <div id="conUpdMsg" style="padding:0 20px 8px"></div>
         <div class="row"><div class="rl"><b>Özel alan adları</b><small>3 alan ekli</small></div><div class="rr"><span class="add">+ Ekle</span></div></div>
         <div class="row"><div class="rl"><b>Dil</b></div><div class="rr"><span class="menu">Türkçe ▾</span></div></div>
       </div>
-      <div class="setfoot"><span>Güvenli DNS · Kernel filtre · WinDivert</span><span>v<b>2.7</b></span></div>
+      <div class="setfoot"><span>Güvenli DNS · Kernel filtre · WinDivert</span><span>v<b id="conFootVer">—</b></span></div>
       <div class="gin"></div></div>
       </figure></div>
 <script src="bridge.js"></script>
@@ -65,6 +67,7 @@ function render(s){
   $("conSetDns").textContent = (s.dns_name||"Cloudflare")+" ▾";
   $("conSwDns").classList.toggle("on", !!s.dns_enabled);
   $("conSwAuto").classList.toggle("on", !!s.autostart);
+  $("conFootVer").textContent = s.version||"—";
   $("conThemeDots").querySelectorAll("i").forEach(i=>i.classList.toggle("sel", i.dataset.k===s.theme));
 }
 const P=HDPI.poll(render);
@@ -75,6 +78,7 @@ $("conSetSeg").addEventListener("click", cycleMode);
 $("conSetDns").addEventListener("click", async()=>{ const D=HDPI.DNS, s=await HDPI.getState(); const i=D.findIndex(d=>d[1]===s.dns_name); await HDPI.setDns(D[(i+1)%D.length][0]); P.tick(); });
 $("conSwDns").addEventListener("click", async()=>{ const s=await HDPI.getState(); await HDPI.setDnsEnabled(!s.dns_enabled); P.tick(); });
 $("conSwAuto").addEventListener("click", async()=>{ const s=await HDPI.getState(); await HDPI.setAutostart(!s.autostart); P.tick(); });
+HDPI.mountUpdate($("conVer"), $("conChk"), $("conUpdMsg"));
 $("conSwRst").addEventListener("click", e=>e.currentTarget.classList.toggle("on"));
 $("conThemeDots").addEventListener("click", e=>{ const i=e.target.closest("i"); if(i&&i.dataset.k) HDPI.nav(i.dataset.k); });
 $("conGear").addEventListener("click", ()=>$("conSettings").classList.add("open"));

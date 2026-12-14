@@ -98,9 +98,11 @@ body{padding:0;padding-top:34px;gap:0}
       <div class="srow"><div class="l"><span class="si"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b>Açılışta başlat</b><small>Windows ile</small></div></div><span class="sw on" onclick="this.classList.toggle('on')"></span></div>
       <div class="srow"><div class="l"><span class="si"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.5 3.2 7.3 7.5 8.8 4.3-1.5 7.5-4.3 7.5-8.8V6Z"/><path d="M8.6 12l2.4 2.4L15.6 9.4"/></svg></span><div><b>RST koruması</b><small>reset paketlerini düşür</small></div></div><span class="sw" onclick="this.classList.toggle('on')"></span></div>
       <div class="srow"><div class="l"><div><b>Tema</b></div></div><div class="dots"><i class="on" style="background:#22e3ff" onclick="pickDot(this)"></i><i style="background:#4ade80" onclick="pickDot(this)"></i><i style="background:#ff3d9a" onclick="pickDot(this)"></i><i style="background:#f5a524" onclick="pickDot(this)"></i><i style="background:#9b6bff" onclick="pickDot(this)"></i></div></div>
-      <div class="srow" style="border:0"><div class="l"><div><b>Dil</b></div></div><span class="menu">Türkçe ▾</span></div>
+      <div class="srow"><div class="l"><div><b>Dil</b></div></div><span class="menu">Türkçe ▾</span></div>
+      <div class="srow" style="border:0"><div class="l"><div><b>Sürüm</b><small id="aVer">—</small></div></div><span class="menu" id="aChk">Denetle</span></div>
+      <div id="aUpdMsg"></div>
     </div>
-    <div class="setfoot"><span>Güvenli DNS · Kernel filtre · WinDivert</span><span>v<b>2.7</b></span></div>
+    <div class="setfoot"><span>Güvenli DNS · Kernel filtre · WinDivert</span><span>v<b id="aFootVer">—</b></span></div>
   </section>
 
   <section id="game" class="screen hidden">
@@ -313,6 +315,7 @@ function renderHome(s){
 let _sBound=false;
 function bindSettings(){
   if(_sBound)return; _sBound=true;
+  HDPI.mountUpdate(document.getElementById('aVer'),document.getElementById('aChk'),document.getElementById('aUpdMsg'));
   const rows=[...document.querySelectorAll('#settings .srow')];
   const dnsSw=rows[0]&&rows[0].querySelector('.sw'); if(dnsSw)dnsSw.addEventListener('click',()=>{dnsSw.classList.toggle('on');HDPI.setDnsEnabled(dnsSw.classList.contains('on'));});
   const dnsMenu=rows[1]&&rows[1].querySelector('.menu'); if(dnsMenu)dnsMenu.addEventListener('click',async()=>{const s=await HDPI.getState();const i=HDPI.DNS.findIndex(x=>x[1]===s.dns_name);await HDPI.setDns(HDPI.DNS[(i+1)%HDPI.DNS.length][0]);if(window.P)P.tick();});
@@ -330,6 +333,7 @@ function syncSettings(s){
   const dnsSub=rows[1]&&rows[1].querySelector('.l small'); if(dnsSub)dnsSub.textContent=s.dns_ip||'1.1.1.1';
   if(rows[2])rows[2].querySelectorAll('.chips span').forEach(sp=>sp.classList.toggle('on',(sp.textContent.trim()==='Tümü')===(s.mode==='all')));
   const autoSw=rows[3]&&rows[3].querySelector('.sw'); if(autoSw)autoSw.classList.toggle('on',!!s.autostart);
+  const footVer=document.getElementById('aFootVer'); if(footVer)footVer.textContent=s.version||'—';
   const dots=rows[5]?[...rows[5].querySelectorAll('.dots i')]:[]; dots.forEach((dot,i)=>{const k=HDPI.THEMES[i]&&HDPI.THEMES[i][0];dot.classList.toggle('on',k==='arcade');});
 }
 

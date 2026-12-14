@@ -81,8 +81,129 @@ def _saved_theme():
         return "mevcut"
 
 
+# ------------------------------------------------------------ WebView2 guard
+# Without the Edge WebView2 Runtime (debloated / LTSC / offline Windows 10, or
+# .NET < 4.6.2) pywebview silently falls back to MSHTML = Internet Explorer 11.
+# IE cannot parse our modern JS, so the window opens but bridge.js never runs:
+# no button responds and protection is never turned on — "nothing happens".
+# Detect that before creating the window and offer to install the runtime.
+WV2_BOOTSTRAP = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+WV2_PAGE = "https://developer.microsoft.com/microsoft-edge/webview2/"
+
+_MSG = {
+    "tr": {
+        "ask": "HenkerDPI penceresi için Microsoft Edge WebView2 Runtime gerekiyor "
+               "ve bu bilgisayarda yok.\n\nŞimdi Microsoft'tan indirip kurayım mı? "
+               "(yaklaşık 1-2 dakika)\n\nKoruma bundan bağımsız olarak açık ve "
+               "çalışıyor; bu yalnızca pencere için gerekli.",
+        "fail": "WebView2 otomatik kurulamadı.\n\nTamam'a basınca indirme sayfası "
+                "açılacak; \"Evergreen Bootstrapper\"ı kurup HenkerDPI'yi yeniden açın.",
+    },
+    "en": {
+        "ask": "The HenkerDPI window needs the Microsoft Edge WebView2 Runtime, "
+               "which is missing on this PC.\n\nDownload and install it from "
+               "Microsoft now? (about 1-2 minutes)\n\nProtection is already on and "
+               "working either way; this is only needed for the window.",
+        "fail": "WebView2 could not be installed automatically.\n\nPress OK to open "
+                "the download page; install the \"Evergreen Bootstrapper\", then "
+                "reopen HenkerDPI.",
+    },
+}
+
+
+def _msg(key):
+    try:
+        from lang import load_lang_pref
+        code = "tr" if load_lang_pref() == "tr" else "en"
+    except Exception:
+        code = "tr"
+    return _MSG[code][key]
+
+
+def _log(text):
+    try:
+        import config, time
+        with open(os.path.join(config.STATE_DIR, "engine.log"), "a",
+                  encoding="utf-8") as f:
+            f.write("%s [ui] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
+    except Exception:
+        pass
+
+
+def _webview2_ok():
+    """True when pywebview will render with Edge Chromium (WebView2)."""
+    if os.name != "nt":
+        return True
+    try:
+        from webview.platforms import winforms
+        return getattr(winforms, "renderer", "") == "edgechromium"
+    except Exception as e:
+        _log("webview init failed: %r" % (e,))
+        return False
+
+
+def _box(text, flags):
+    import ctypes
+    return ctypes.windll.user32.MessageBoxW(None, text, "HenkerDPI", flags | 0x40000)
+
+
+def _install_webview2():
+    """Download Microsoft's signed Evergreen bootstrapper and run it silently."""
+    import subprocess, tempfile, urllib.request
+    path = os.path.join(tempfile.gettempdir(), "MicrosoftEdgeWebview2Setup.exe")
+    try:
+        urllib.request.urlretrieve(WV2_BOOTSTRAP, path)
+        # Only run it if Windows says it is validly signed by Microsoft.
+        ps = ("$s=Get-AuthenticodeSignature -LiteralPath '%s';"
+              "if($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -like "
+              "'*O=Microsoft Corporation*'){exit 0}else{exit 1}" % path)
+        chk = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                             creationflags=0x08000000, timeout=60)
+        if chk.returncode != 0:
+            _log("webview2 bootstrapper signature check failed")
+            return False
+        r = subprocess.run([path, "/silent", "/install"], timeout=600)
+        _log("webview2 bootstrapper exit %s" % r.returncode)
+        return r.returncode == 0
+    except Exception as e:
+        _log("webview2 install failed: %r" % (e,))
+        return False
+    finally:
+        try: os.remove(path)
+        except OSError: pass
+
+
+def _relaunch():
+    """Start a fresh window process (this one already chose IE and can't switch)."""
+    import subprocess
+    if getattr(sys, "frozen", False):
+        import config
+        args, env = [sys.executable, "--ui"], config.child_env()
+    else:
+        args, env = [sys.executable, os.path.abspath(__file__)], None
+    subprocess.Popen(args, cwd=HERE, env=env, creationflags=0x08000000)
+
+
+def _ensure_webview2():
+    """Return True to go on and open the window, False to exit this process."""
+    if _webview2_ok():
+        return True
+    _log("WebView2 runtime missing — window would fall back to IE")
+    if _box(_msg("ask"), 0x04 | 0x30) != 6:          # MB_YESNO|MB_ICONWARNING, IDYES
+        return False
+    if _install_webview2():
+        _relaunch()
+        return False
+    _box(_msg("fail"), 0x10)                          # MB_ICONERROR
+    import webbrowser
+    webbrowser.open(WV2_PAGE)
+    return False
+
+
 def main():
     global WIN
+    if not _ensure_webview2():
+        return
     theme = _saved_theme()
     w, h = SIZES.get(theme, DEFAULT_SIZE)
     url = os.path.join(UI_DIR, theme + ".html")

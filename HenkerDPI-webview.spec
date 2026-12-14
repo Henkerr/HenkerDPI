@@ -32,9 +32,23 @@ a = Analysis(
 
 pyz = PYZ(a.pure)
 
+# Start-up splash: the onefile exe needs a few seconds (more with Defender
+# scanning) to unpack before Python runs. Without feedback users thought it did
+# nothing and clicked again or deleted it. app.py closes it (_close_splash).
+splash = Splash(
+    'assets/splash.png',
+    binaries=a.binaries,
+    datas=a.datas,
+    text_pos=None,
+    minify_script=True,
+    always_on_top=True,
+)
+
 exe = EXE(
     pyz,
     a.scripts,
+    splash,
+    splash.binaries,
     a.binaries,
     a.datas,
     [],

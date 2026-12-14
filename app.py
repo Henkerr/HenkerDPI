@@ -104,6 +104,7 @@ class Core:
             quick_fails += 1
             if quick_fails > ENGINE_MAX_QUICK_FAILS:
                 engine_log("[!] Motor art arda baslayamadi — kapali birakildi")
+                _notify(self, "notify_fail")
                 break
             delay = min(ENGINE_RESTART_DELAY * 2 ** (quick_fails - 1),
                         ENGINE_RESTART_MAX_DELAY)
@@ -199,6 +200,7 @@ def _dispatch(core, msg):
     m, a = msg.get("m"), msg.get("a", [])
     if m == "get_state":        return core.state()
     if m == "toggle":           core.toggle(); return core.state()
+    if m == "start":            core.start(); return core.state()
     if m == "set_mode":         core.set_mode(*a); return None
     if m == "set_dns":          core.set_dns(*a); return None
     if m == "set_dns_enabled":  core.set_dns_enabled(*a); return None
@@ -286,7 +288,46 @@ def _tray_image():
     return img
 
 
-def run_tray(core):
+def _close_splash():
+    """Close the PyInstaller start-up splash (frozen build with a splash only)."""
+    try:
+        import pyi_splash
+        pyi_splash.close()
+    except Exception:
+        pass
+
+
+def _notify(core, key):
+    icon = getattr(core, "_icon", None)
+    if icon is None:
+        return
+    try:
+        icon.notify(t(key, core.settings.get("lang", "tr")), "HenkerDPI")
+    except Exception:
+        pass
+
+
+def _announce(core):
+    """Tell the user, once, whether protection really came up.
+
+    "On" is said only after the packet driver actually opened (the engine first
+    measures the line, which can take a while); a driver that never opens gets
+    the failure note instead of a silent tray icon.
+    """
+    deadline = time.time() + 90
+    while time.time() < deadline:
+        eng = core.engine
+        if eng is not None and getattr(eng, "_main_opened", False):
+            _notify(core, "notify_on")
+            return
+        if not core.running:
+            break                       # gave up; _run already sent notify_fail
+        time.sleep(0.5)
+    if core.running:
+        _notify(core, "notify_fail")
+
+
+def run_tray(core, announce=False):
     import pystray
     lang = core.settings.get("lang", "tr")
 
@@ -309,7 +350,13 @@ def run_tray(core):
     )
     icon = pystray.Icon("HenkerDPI", _tray_image(), "HenkerDPI", menu)
     _wire_updates(core, icon, lang)
-    icon.run()
+
+    def setup(ic):
+        ic.visible = True
+        if announce:
+            threading.Thread(target=_announce, args=(core,), daemon=True).start()
+
+    icon.run(setup=setup)
 
 
 # Windows delivers the tray callback with this lparam when the user CLICKS a
@@ -713,6 +760,7 @@ def main():
     # core over IPC and needs no admin of its own, so this runs before
     # ensure_admin and never touches the single-instance mutex.
     if "--ui" in sys.argv:
+        _close_splash()
         import ui
         ui.main()
         return
@@ -724,7 +772,11 @@ def main():
             # Mutex is held — but only defer to a LIVE instance. A wedged one (mutex
             # held, IPC dead, e.g. after a crash) must not block a fresh start.
             if _ipc_send({"m": "ping"}) is not None:
+                # Opening the app again means "I want it working": turn
+                # protection on if it was off, then bring the window up.
+                _ipc_send({"m": "start"}, timeout=3)
                 _ipc_send({"m": "show_ui"})          # bring the running window to front
+                _close_splash()
                 print("HenkerDPI zaten çalışıyor — pencere açıldı."); return
             print("Önceki örnek yanıt vermiyor; devralınıyor.")
 
@@ -745,11 +797,15 @@ def main():
                          daemon=True).start()
 
     boot = "--autostart" in sys.argv
-    if boot or core.settings.get("autostart"):
-        core.start()            # protection on
+    # Protection starts on EVERY launch, like GoodbyeDPI: it must never depend on
+    # the window. A PC without WebView2 (or a window that fails for any reason)
+    # used to leave the engine off with nothing clickable — users saw "nothing
+    # happens" and deleted the app. The window is an extra, not a requirement.
+    core.start()
     if not boot:
         show_ui()               # a launch by hand always opens the window
-    run_tray(core)              # blocks on the main thread
+    _close_splash()
+    run_tray(core, announce=not boot)   # blocks on the main thread
 
 
 if __name__ == "__main__":

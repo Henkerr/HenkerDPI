@@ -63,6 +63,8 @@ LANGUAGES = {
         "doh_desc": "Engellemeyi aşmak için DNS sunucusunu değiştirir (şifreli değil)",
         "update_available": "v{version} çıktı",
         "update_notify": "v{version} çıktı — kurmak için tıklayın",
+        "notify_on": "HenkerDPI çalışıyor — koruma açık. Simgesi saatin yanındaki tepside.",
+        "notify_fail": "Koruma başlatılamadı. Ayrıntı: %LOCALAPPDATA%\HenkerDPI\engine.log",
         "update_button": "Güncelle",
         "update_notes": "Neler değişti?",
         "update_downloading": "İndiriliyor... %{pct}",
@@ -119,6 +121,8 @@ LANGUAGES = {
         "doh_desc": "Switch resolver to bypass DNS blocking (not encrypted)",
         "update_available": "Version {version} is available",
         "update_notify": "Version {version} is available — click to install",
+        "notify_on": "HenkerDPI is running — protection is on. Its icon is in the tray next to the clock.",
+        "notify_fail": "Protection could not start. Details: %LOCALAPPDATA%\HenkerDPI\engine.log",
         "update_button": "Update",
         "update_notes": "What's new?",
         "update_downloading": "Downloading... {pct}%",
@@ -489,7 +493,8 @@ def save_lang_pref(lang: str):
 def t(key: str, lang: str = None, **kwargs) -> str:
     if lang is None:
         lang = load_lang_pref()
-    text = LANGUAGES.get(lang, LANGUAGES[DEFAULT_LANG]).get(key, key)
+    text = (LANGUAGES.get(lang, LANGUAGES[DEFAULT_LANG]).get(key)
+            or LANGUAGES[DEFAULT_LANG].get(key, key))   # untranslated -> English
     if kwargs:
         text = text.format(**kwargs)
     return text

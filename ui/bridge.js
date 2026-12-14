@@ -101,12 +101,9 @@
     .hdpi-sw{width:40px;height:23px;border-radius:99px;background:#2c2f37;position:relative;cursor:pointer;flex:none;transition:.15s}
     .hdpi-sw.on{background:#4d8bff}.hdpi-sw::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:.15s}
     .hdpi-sw.on::after{transform:translateX(17px)}
-    #hdpiChk{min-width:76px;text-align:center}#hdpiChk:disabled{opacity:.6;cursor:default}
-    .hdpi-updmsg{font-size:12.5px;color:#9499a6;padding:2px 0 2px;display:none}
-    .hdpi-updmsg.show{display:block}.hdpi-updmsg.ok{color:#3ecf8e}.hdpi-updmsg.err{color:#f4739a}.hdpi-updmsg.new{color:#eceef2}
-    .hdpi-updbtn{margin-top:9px;display:inline-block;background:#4d8bff;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;font-size:12.5px;cursor:pointer}
-    .hdpi-updbtn:hover{background:#3d7bef}.hdpi-updbtn:disabled{opacity:.7;cursor:default}`;
+    #hdpiChk{min-width:76px;text-align:center}#hdpiChk:disabled{opacity:.6;cursor:default}`;
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+    ensureUpdCss();
     const ov = document.createElement("div"); ov.className = "hdpi-ov";
     ov.innerHTML = '<div class="hdpi-sheet"><h3>Ayarlar <span class="x">✕</span></h3>'
       + '<div class="hdpi-grp">Tema</div><div class="hdpi-th" id="hdpiTh"></div>'
@@ -130,6 +127,28 @@
     ov.querySelector("#hdpiSwAuto").addEventListener("click", async (e) => { e.currentTarget.classList.toggle("on"); await T().set_autostart(e.currentTarget.classList.contains("on")); });
     ov.querySelector("#hdpiChk").addEventListener("click", (e) => runUpdateCheck(e.currentTarget, ov.querySelector("#hdpiUpdMsg")));
     return ov;
+  }
+  // Result line + install button styles, shared by the panel above and by each
+  // theme's own settings screen (see mountUpdate).
+  function ensureUpdCss() {
+    if (document.getElementById("hdpiUpdCss")) return;
+    const st = document.createElement("style"); st.id = "hdpiUpdCss";
+    st.textContent = `
+    .hdpi-updmsg{font-size:12.5px;color:#9499a6;padding:2px 0 2px;display:none}
+    .hdpi-updmsg.show{display:block}.hdpi-updmsg.ok{color:#3ecf8e}.hdpi-updmsg.err{color:#f4739a}.hdpi-updmsg.new{color:inherit}
+    .hdpi-updbtn{margin-top:9px;display:inline-block;background:#4d8bff;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:700;font-size:12.5px;cursor:pointer}
+    .hdpi-updbtn:hover{background:#3d7bef}.hdpi-updbtn:disabled{opacity:.7;cursor:default}`;
+    document.head.appendChild(st);
+  }
+  // Wire a theme's own "Sürüm / Denetle" row: fills the installed version and
+  // runs the manual update check on click. Themes draw their own settings
+  // screens and never open the shared panel, so each one calls this.
+  function mountUpdate(verEl, btnEl, msgEl) {
+    if (!btnEl || !msgEl || btnEl.dataset.hdpiUpd) return;
+    btnEl.dataset.hdpiUpd = "1"; ensureUpdCss();
+    msgEl.classList.add("hdpi-updmsg");
+    btnEl.addEventListener("click", () => runUpdateCheck(btnEl, msgEl));
+    if (verEl) whenReady(() => getState().then((s) => { verEl.textContent = (s && s.version) || "—"; }).catch(() => {}));
   }
   // Manual "check for updates": forces a fresh GitHub check and shows the result
   // right in the settings panel — a new version offers an install button, an
@@ -297,7 +316,7 @@
   whenReady(function () { getState().then(function (s) { const z = THEME_SIZE[s && s.theme]; if (z) resizeTo(z[0], z[1]); }).catch(function () {}); });
 
   window.HDPI = {
-    THEMES, DNS, THEME_SIZE, getState, poll, nav, openSettings, whenReady, makeGraph,
+    THEMES, DNS, THEME_SIZE, getState, poll, nav, openSettings, mountUpdate, whenReady, makeGraph,
     winMin, winClose, resizeTo,
     getLog: (n) => Promise.resolve(T().get_log ? T().get_log(n) : []),
     toggle: () => T().toggle(), setMode: (m) => T().set_mode(m), setDns: (d) => T().set_dns(d),

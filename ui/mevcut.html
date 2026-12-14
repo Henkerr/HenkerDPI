@@ -127,6 +127,9 @@ header .sp{flex:1}
   <div class="mrow"><div class="l">Güvenli DNS<small>Şifreli DNS</small></div><div class="msw" id="mSwDns"></div></div>
   <div class="mset-grp">Sistem</div>
   <div class="mrow"><div class="l">Açılışta başlat<small>Windows ile</small></div><div class="msw" id="mSwAuto"></div></div>
+  <div class="mset-grp">Güncelleme</div>
+  <div class="mrow"><div class="l">Sürüm<small id="mVer">—</small></div><div class="mmenu" id="mChk">Denetle</div></div>
+  <div id="mUpdMsg"></div>
 </div></div>
 
 <script src="bridge.js"></script>
@@ -172,6 +175,7 @@ $("mDns").addEventListener("click",async()=>{const D=HDPI.DNS,s=await HDPI.getSt
 $("mSwDns").addEventListener("click",async()=>{const s=await HDPI.getState();await HDPI.setDnsEnabled(!s.dns_enabled);P.tick();});
 $("mSwAuto").addEventListener("click",async()=>{const s=await HDPI.getState();await HDPI.setAutostart(!s.autostart);P.tick();});
 $("gear").addEventListener("click",()=>$("mset").classList.add("open"));
+HDPI.mountUpdate($("mVer"),$("mChk"),$("mUpdMsg"));
 $("msetClose").addEventListener("click",()=>$("mset").classList.remove("open"));
 $("mset").addEventListener("click",e=>{if(e.target.id==="mset")e.target.classList.remove("open");});
 </script>
