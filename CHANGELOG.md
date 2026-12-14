@@ -7,7 +7,7 @@ each one publishes the SHA-256 of its assets.
 
 ---
 
-## 3.0.6 — 2026-11-15
+## 3.1.0 — 2026-12-14
 
 Bug fix
 

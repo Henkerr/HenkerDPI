@@ -54,16 +54,22 @@ jobs:
         # build) is kept in the tree but is no longer what ships.
         run: python -m PyInstaller HenkerDPI-webview.spec --clean -y
 
+      - name: Build the Lite exe
+        # Same engine, one plain window, no theme picker, no game, no updater.
+        # It never self-updates, so its asset name is free to differ.
+        run: python -m PyInstaller HenkerDPI-Lite.spec --clean -y
+
       - name: Check the artifact exists
         shell: pwsh
         run: |
-          $exe = "dist/HenkerDPI.exe"
-          if (-not (Test-Path $exe)) { throw "PyInstaller produced no $exe" }
-          $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
-          Write-Host "Built $exe ($mb MB)"
-          # A onefile build that lost the bundled driver/deps collapses well below
-          # the real ~25-30 MB; fail loudly rather than shipping a broken exe.
-          if ((Get-Item $exe).Length -lt 10MB) { throw "exe is implausibly small ($mb MB)" }
+          foreach ($exe in "dist/HenkerDPI.exe", "dist/HenkerDPI-Lite.exe") {
+            if (-not (Test-Path $exe)) { throw "PyInstaller produced no $exe" }
+            $mb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+            Write-Host "Built $exe ($mb MB)"
+            # A onefile build that lost the bundled driver/deps collapses well below
+            # the real ~25-30 MB; fail loudly rather than shipping a broken exe.
+            if ((Get-Item $exe).Length -lt 10MB) { throw "exe is implausibly small ($mb MB)" }
+          }
 
       - name: Checksum
         shell: pwsh
@@ -71,6 +77,9 @@ jobs:
           $h = (Get-FileHash dist/HenkerDPI.exe -Algorithm SHA256).Hash.ToLower()
           "$h  HenkerDPI.exe" | Set-Content -NoNewline -Encoding ascii dist/HenkerDPI.exe.sha256
           Write-Host "sha256: $h"
+          $l = (Get-FileHash dist/HenkerDPI-Lite.exe -Algorithm SHA256).Hash.ToLower()
+          "$l  HenkerDPI-Lite.exe" | Set-Content -NoNewline -Encoding ascii dist/HenkerDPI-Lite.exe.sha256
+          Write-Host "sha256 (Lite): $l"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -78,6 +87,8 @@ jobs:
           path: |
             dist/HenkerDPI.exe
             dist/HenkerDPI.exe.sha256
+            dist/HenkerDPI-Lite.exe
+            dist/HenkerDPI-Lite.exe.sha256
 
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
@@ -88,3 +99,5 @@ jobs:
           files: |
             dist/HenkerDPI.exe
             dist/HenkerDPI.exe.sha256
+            dist/HenkerDPI-Lite.exe
+            dist/HenkerDPI-Lite.exe.sha256

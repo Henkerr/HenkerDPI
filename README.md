@@ -22,6 +22,7 @@
 | Platform | File on the release | Requirements |
 |---|---|---|
 | **Windows** | `HenkerDPI.exe` | Windows 10/11 64-bit, run as Administrator |
+| **Windows** (Lite) | `HenkerDPI-Lite.exe` | Windows 10/11 64-bit, run as Administrator |
 | **macOS** · Apple Silicon | `HenkerDPI-macOS-arm64.dmg` | macOS 11+ |
 | **macOS** · Intel | `HenkerDPI-macOS-x86_64.dmg` | macOS 11+ |
 
@@ -83,6 +84,8 @@ By default HenkerDPI bypasses **IPv4 traffic only** — the proven, drop-free pa
 
 Download **`HenkerDPI.exe`** from [Releases](../../releases) and run it **as Administrator** (right-click → *Run as administrator*). A single file, no installation; the WinDivert driver is bundled inside.
 
+**Lite edition:** `HenkerDPI-Lite.exe` (on the same release) is the same engine with only the DPI bypass: one fixed look, no theme picker and no self-updater. It is also a single portable file; run it as Administrator. Each release publishes its SHA-256 as `HenkerDPI-Lite.exe.sha256`.
+
 ### macOS
 
 Download the DMG for your Mac from [Releases](../../releases) — `arm64` for Apple Silicon,
@@ -135,6 +138,7 @@ python gui.py  # Must run as Administrator
 pip install -r requirements.txt -r requirements-build.txt
 python -m PyInstaller HenkerDPI.spec --clean -y
 # Output: dist/HenkerDPI.exe (version from version_info.txt, admin-manifested, WinDivert bundled)
+# Lite build: python -m PyInstaller HenkerDPI-Lite.spec --clean -y  ->  dist/HenkerDPI-Lite.exe
 ```
 
 ### Build Installer (Windows)

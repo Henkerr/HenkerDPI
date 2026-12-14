@@ -4,6 +4,7 @@ TTL-based fake packet + reverse TCP fragmentation.
 General-purpose — all sites or selected domains.
 """
 
+import os
 import struct
 import pydivert
 from pydivert.consts import Direction
@@ -38,7 +39,15 @@ FAKE_SEQ_BACKOFF = 0x10000
 #   "off"    — no decoy; the fragmentation alone has to do it.
 # Because the right answer depends on the path, autotune.py measures it per
 # network rather than shipping one default and hoping.
-DECOY_MODES = ("both", "badseq", "badsum", "off")
+#   "ttl2".."ttl6" - the decoy is a VALID packet (right seq, right checksum) whose
+#              only defence is a low TTL: it dies in the ISP core after the DPI box
+#              has read it. Some ISPs (Superonline) ignore badseq/badsum decoys but
+#              act on a normal-looking one. Poisons handshakes to servers closer than
+#              the TTL, so autotune only keeps it if the control hosts still open.
+#   "md5"    - valid seq/checksum plus a TCP MD5 signature option (RFC 2385): hosts
+#              without a configured key drop the segment, DPI boxes don't look.
+DECOY_MODES = ("both", "badseq", "badsum", "ttl2", "ttl3", "ttl4", "ttl5", "ttl6",
+               "md5", "off")
 
 # Where the ClientHello is cut into TCP segments:
 #   "record"     — cut after byte 1, splitting the TLS record header (default)
@@ -78,6 +87,23 @@ def _build_packet(headers: bytes, payload_data: bytes, l4_off: int,
             raw[8] = ttl  # IPv4 TTL
         struct.pack_into("!H", raw, 10, 0)  # IPv4 header checksum -> 0
     return pydivert.Packet(raw, interface=interface, direction=direction)
+
+
+def _with_md5_option(headers: bytes, l4_off: int) -> bytes:
+    """Return headers with a TCP MD5 signature option (kind 19) appended.
+
+    The option is 18 bytes, padded with two NOPs to keep the header 32-bit
+    aligned. If the TCP header has no room (max 60 bytes) the headers are
+    returned unchanged. The data-offset nibble is updated; lengths and
+    checksums are fixed up later by _build_packet / WinDivert.
+    """
+    tcp_hlen = ((headers[l4_off + 12] >> 4) & 0xF) * 4
+    if tcp_hlen + 20 > 60:
+        return headers
+    opt = b"\x01\x01\x13\x12" + os.urandom(16)
+    raw = bytearray(headers) + bytearray(opt)
+    raw[l4_off + 12] = (((tcp_hlen + 20) // 4) << 4) | (raw[l4_off + 12] & 0x0F)
+    return bytes(raw)
 
 
 def _corrupt_tcp_checksum(pkt, ip_hlen: int):
@@ -334,9 +360,15 @@ def tcp_fragment_and_send(w, packet, sni: str, verbose: bool = False,
         fake_seq = orig_seq
         if decoy in ("both", "badseq"):
             fake_seq = (orig_seq - FAKE_SEQ_BACKOFF) & 0xFFFFFFFF
-        fake = _build_packet(headers, fake_payload, l4_off,
+        fake_ttl = FAKE_TTL
+        fake_headers = headers
+        if decoy.startswith("ttl") and decoy[3:].isdigit():
+            fake_ttl = int(decoy[3:])   # valid packet, TTL is the only defence
+        elif decoy == "md5":
+            fake_headers = _with_md5_option(headers, l4_off)
+        fake = _build_packet(fake_headers, fake_payload, l4_off,
                              fake_seq, orig_ack,
-                             iface, direction, ttl=FAKE_TTL, ver=ver)
+                             iface, direction, ttl=fake_ttl, ver=ver)
         if fake_badsum:
             fake = _corrupt_tcp_checksum(fake, l4_off)
         # 2) The real ClientHello, cut into segments and sent LAST-TO-FIRST so a

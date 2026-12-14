@@ -1,0 +1,1 @@
+Marker for the Lite build. HenkerDPI-Lite.spec bundles this file; config.IS_LITE checks for it.

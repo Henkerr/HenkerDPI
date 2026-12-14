@@ -21,7 +21,7 @@ IPC = ("127.0.0.1", 47654)
 # THEME_SIZE in ui/bridge.js, which resizes on theme switches.
 SIZES = {
     "mevcut": (408, 688), "console": (416, 634), "bento": (384, 616),
-    "arcade": (416, 690), "combat": (384, 616),
+    "arcade": (416, 690), "combat": (384, 616), "lite": (380, 560),
 }
 DEFAULT_SIZE = (408, 664)
 
@@ -74,6 +74,9 @@ class Api:
 
 
 def _saved_theme():
+    if os.path.exists(os.path.join(HERE, "lite.edition")) or \
+            os.environ.get("HENKERDPI_EDITION", "").lower() == "lite":
+        return "lite"
     try:
         st = _call("get_state") or {}
         return st.get("theme", "mevcut")

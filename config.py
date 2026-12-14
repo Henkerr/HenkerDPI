@@ -12,7 +12,7 @@ import time
 # Single source of truth for the running build's version. Keep in sync with
 # version_info.txt (FileVersion) and setup.iss (AppVersion) when releasing —
 # updater.py compares this against the latest GitHub release tag.
-APP_VERSION = "3.0.6"
+APP_VERSION = "3.1.0"
 
 # Repository the updater queries. Both are validated at download time so a
 # tampered API response cannot point the downloader at an arbitrary host.
@@ -25,6 +25,16 @@ GITHUB_REPO = "Henkerr/HenkerDPI"
 # uses (x86_64 under Rosetta too, which is correct — that is the Intel build).
 RELEASE_ASSET_NAME = ("HenkerDPI.exe" if os.name == "nt"
                       else "HenkerDPI-macOS-%s.dmg" % platform.machine())
+
+# Edition. The Lite build (HenkerDPI-Lite.spec) bundles a "lite.edition" marker
+# next to the code; the full build does not. Lite is the DPI engine with one
+# plain window: no theme picker, no game, no update check - so it also never
+# swaps itself for the full HenkerDPI.exe. HENKERDPI_EDITION=lite forces it for
+# a source run.
+_RES_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+IS_LITE = (os.environ.get("HENKERDPI_EDITION", "").lower() == "lite"
+           or os.path.exists(os.path.join(_RES_DIR, "lite.edition")))
+EDITION = "lite" if IS_LITE else "full"
 
 # PyInstaller onefile: __file__ points inside the ephemeral _MEIxxxx temp dir
 # Windows deletes on exit, so the exe's own directory is the pre-2.3 anchor.

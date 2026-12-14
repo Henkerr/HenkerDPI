@@ -42,6 +42,16 @@ CANDIDATES = (
     ("both", "record"),
     ("badseq", "record"),
     ("off", "record+sni"),
+    # Superonline-style DPI ignores badsum/badseq decoys but acts on a decoy that
+    # looks normal; only the TTL (or an MD5 option) keeps it from the server.
+    ("ttl6", "record"),
+    ("ttl4", "record"),
+    ("ttl3", "record"),
+    ("ttl5", "record"),
+    ("ttl2", "record"),
+    ("md5", "record"),
+    ("ttl6", "none"),
+    ("ttl3", "none"),
 )
 
 # Olcum hic calisamadiginda kullanilacak yedek (offline, ya da engel var ama
