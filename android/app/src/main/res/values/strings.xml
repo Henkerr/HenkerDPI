@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">HenkerDPI Lite</string>
+    <string name="on">Protection is on</string>
+    <string name="off">Off</string>
+    <string name="tap_to_start">Tap to turn on</string>
+    <string name="stats">%1$s · %2$s connections</string>
+    <string name="all_sites">All sites</string>
+    <string name="secure_dns">Encrypted DNS</string>
+    <string name="autostart">Start on boot</string>
+    <string name="toggle">Turn protection on or off</string>
+    <string name="stop">Stop</string>
+    <string name="channel">Protection status</string>
+    <string name="denied">Allow the VPN request to turn protection on.</string>
+    <string name="failed">Protection could not start.</string>
+</resources>

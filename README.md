@@ -25,9 +25,12 @@
 | **Windows** (Lite) | `HenkerDPI-Lite.exe` | Windows 10/11 64-bit, run as Administrator |
 | **macOS** · Apple Silicon | `HenkerDPI-macOS-arm64.dmg` | macOS 11+ |
 | **macOS** · Intel | `HenkerDPI-macOS-x86_64.dmg` | macOS 11+ |
+| **macOS** (Lite) | `HenkerDPI-Lite-macOS-arm64.dmg` / `-x86_64.dmg` | macOS 11+ |
 
 Every release publishes the SHA-256 of its assets. Installation steps for both are under
 [Installation](#installation).
+
+**Android and iPhone:** Lite also runs on phones, built from source for now; see [Android and iOS](#android-and-ios).
 
 A general-purpose DPI (Deep Packet Inspection) bypass tool for **Windows** and **macOS**. Access any blocked website freely without a VPN.
 
@@ -94,6 +97,10 @@ not signed by Apple: open **System Settings → Privacy & Security**, scroll to 
 
 That prompt is the only privileged step, and the [macOS section](#macos-1) explains what it changes,
 how the Mac build differs from the Windows one, and how to undo it by hand if you ever need to.
+
+**Lite edition:** `HenkerDPI-Lite-macOS-*.dmg` is the same engine with one plain window and a menu-bar
+item. It installs next to the full app under its own name, but only one of the two runs at a time,
+because both manage the same system proxy setting.
 
 ### Windows installer
 
@@ -220,11 +227,17 @@ HenkerDPI/
 │   ├── desync.py      — handshake reshaping (TLS records, segments, disorder)
 │   ├── sysproxy.py    — networksetup with a crash-safe restore journal
 │   ├── autotune_mac.py— per-line measurement of the framing technique
+│   ├── autostart.py   — login item for the Lite app
+│   ├── menubar.py     — AppKit glue for the Lite menu-bar process
 │   └── selftest.py    — offline wiring checks, run against the built .app
+│
+├── android/           — Lite for Android (Kotlin, VpnService)
+├── ios/               — Lite for iPhone and iPad (Swift, packet tunnel)
 │
 ├── launch.bat         — run from source, self-elevating (dev convenience)
 ├── HenkerDPI.spec     — PyInstaller build definition (Windows)
 ├── HenkerDPI-macos.spec — PyInstaller build definition (macOS .app)
+├── HenkerDPI-Lite-macos.spec — PyInstaller build definition (macOS Lite .app)
 ├── packaging/         — the manual network-restore script shipped in the DMG
 ├── setup.iss          — Inno Setup installer script
 ├── licenses/          — LGPL/GPL texts for the bundled third-party components
@@ -322,6 +335,11 @@ iconutil -c icns icon.iconset -o icon.icns
 python -m PyInstaller HenkerDPI-macos.spec --clean -y
 codesign --force --deep --sign - dist/HenkerDPI.app
 # Output: dist/HenkerDPI.app
+
+# Lite build (web-view window instead of Tk):
+pip install -r requirements-macos-lite.txt
+python -m PyInstaller HenkerDPI-Lite-macos.spec --clean -y
+codesign --force --deep --sign - "dist/HenkerDPI Lite.app"
 ```
 
 Ad-hoc signing is not cosmetic on Apple Silicon: an unsigned bundle is killed at
@@ -336,6 +354,65 @@ which cannot reshape a handshake that has already been sent, and it duplicated
 `config.py`, `lang.py`, `gui.py` and `strategies.py` into its own directory —
 copies that were seventeen commits stale by the time it was dropped. The current
 port shares those modules instead of copying them.
+
+## Android and iOS
+
+Lite on a phone is one power button and a start-automatically switch. There is no account, no
+server and no root or jailbreak: the app registers itself as the phone's VPN, and the "VPN" ends
+inside the phone. Every connection leaves for its real destination from there, and names are
+resolved over DNS-over-HTTPS. A site is first tried exactly as the app asked for it; only when the
+line cuts that off is the TLS handshake reshaped, the way the macOS build does it. Encryption stays
+between the app and the site: nothing is decrypted, and a wrong certificate is still refused.
+
+- **All apps are covered**, not only browsers, because the whole device goes through the tunnel.
+- **The technique is measured per network** and remembered, as on the desktop.
+- **QUIC (UDP 443) is refused**, so browsers fall back to TCP, where the handshake can be reshaped.
+  Other UDP passes through unchanged. Only the start of a voice call gets a few meaningless packets
+  in front of it, so that the line does not recognise it.
+- **One VPN at a time.** Both systems allow a single VPN, so a real one and HenkerDPI cannot run
+  together.
+
+### Android — From Source
+
+Android 8.0 or later. Needs JDK 17 and the Android SDK (platform 35).
+
+```bash
+cd android
+./gradlew testDebugUnitTest assembleRelease
+# Output: app/build/outputs/apk/release/app-release.apk
+```
+
+Without a key the build is signed with your machine's debug key, which is fine for your own phone.
+A published APK needs one fixed key, because an update installs only over the same signature: set
+`HENKERDPI_KEYSTORE`, `HENKERDPI_KEYSTORE_PASSWORD`, `HENKERDPI_KEY_ALIAS` and
+`HENKERDPI_KEY_PASSWORD`.
+
+### iOS — From Source
+
+iOS 16 or later. Needs Xcode, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and a **paid** Apple
+Developer account: the packet-tunnel permission is not given to free ones, and the tunnel does not
+run in the simulator.
+
+```bash
+cd ios
+printf 'HDPI_BUNDLE_ID = com.example.henkerdpi\nDEVELOPMENT_TEAM = YOURTEAMID\n' > Local.xcconfig
+xcodegen && open HenkerDPILite.xcodeproj
+```
+
+The core can be checked on a Mac without a phone:
+
+```bash
+swiftc -O ios/Core/*.swift ios/Tests/*.swift -o /tmp/core && /tmp/core
+```
+
+### Before a release
+
+```bash
+.venv/bin/python tools/release_check.py
+```
+
+One command runs the tests, the security checks and real traffic for Mac, Android and iPhone.
+[RELEASING.md](RELEASING.md) has the rest.
 
 ## Changelog
 

@@ -1,0 +1,11 @@
+"on" = "Protection is on";
+"off" = "Off";
+"starting" = "Turning on…";
+"tap" = "Tap to turn on";
+"stats" = "%@ · %@ connections";
+"sites" = "All sites";
+"dns" = "Encrypted DNS";
+"autostart" = "Start on boot";
+"toggle" = "Turn protection on or off";
+"denied" = "Allow the VPN request to turn protection on.";
+"failed" = "Protection could not start.";

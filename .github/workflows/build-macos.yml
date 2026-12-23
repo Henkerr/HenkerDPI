@@ -35,6 +35,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the secret scan reads the whole history
 
       # uv's CPython, deliberately, and NOT actions/setup-python. That one links
       # Tcl/Tk 8.6, whose aqua build has no `tk systray` command at all -- so the
@@ -116,12 +118,44 @@ jobs:
           shasum -a 256 "HenkerDPI-macOS-${{ matrix.arch }}.dmg" \
             > "HenkerDPI-macOS-${{ matrix.arch }}.dmg.sha256"
 
+      # Lite: the same engine behind a web view, so it needs its own packages. A
+      # second environment keeps them out of the full app's bundle.
+      - name: Build Lite
+        run: |
+          set -e
+          uv venv --python 3.11 .venv-lite
+          uv pip install --python .venv-lite/bin/python \
+            -r requirements-macos-lite.txt -r requirements-build.txt
+          .venv-lite/bin/python -m PyInstaller HenkerDPI-Lite-macos.spec -y
+          codesign --force --deep --sign - "dist/HenkerDPI Lite.app"
+          codesign --verify --verbose "dist/HenkerDPI Lite.app"
+          "dist/HenkerDPI Lite.app/Contents/MacOS/HenkerDPI-Lite" --selftest
+          mkdir -p dmg-lite
+          cp -R "dist/HenkerDPI Lite.app" dmg-lite/
+          ln -s /Applications dmg-lite/Applications
+          cp packaging/"Ag Ayarlarini Geri Yukle.command" dmg-lite/
+          hdiutil create -volname "HenkerDPI Lite" -srcfolder dmg-lite -ov \
+            -format UDZO "HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg"
+          shasum -a 256 "HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg" \
+            > "HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg.sha256"
+
+      # Tests and security checks for Mac, Android and iPhone that need no network. The
+      # rest needs a Turkish line and a phone: RELEASING.md.
+      - name: Offline release checks
+        if: matrix.arch == 'arm64'
+        run: |
+          command -v xcodegen || brew install xcodegen
+          export JAVA_HOME="$JAVA_HOME_17_arm64"
+          .venv-lite/bin/python tools/release_check.py --offline
+
       - uses: actions/upload-artifact@v4
         with:
           name: HenkerDPI-macOS-${{ matrix.arch }}
           path: |
             HenkerDPI-macOS-${{ matrix.arch }}.dmg
             HenkerDPI-macOS-${{ matrix.arch }}.dmg.sha256
+            HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg
+            HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg.sha256
 
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
@@ -130,3 +164,5 @@ jobs:
           files: |
             HenkerDPI-macOS-${{ matrix.arch }}.dmg
             HenkerDPI-macOS-${{ matrix.arch }}.dmg.sha256
+            HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg
+            HenkerDPI-Lite-macOS-${{ matrix.arch }}.dmg.sha256

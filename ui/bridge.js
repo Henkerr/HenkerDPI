@@ -41,6 +41,7 @@
       set_dns(d) { s.dns = d; s.dns_name = NAME[d] || "Cloudflare"; s.dns_ip = IP[d] || "1.1.1.1"; save(); return Promise.resolve(); },
       set_dns_enabled(b) { s.dns_enabled = !!b; save(); return Promise.resolve(); },
       set_autostart(b) { s.autostart = !!b; save(); return Promise.resolve(); },
+      set_autostart_engine(b) { s.autostart_engine = !!b; save(); return Promise.resolve(); },
       set_theme(t) { s.theme = t; save(); return Promise.resolve(); },
       get_log(n) { return Promise.resolve(events.slice(-(n || 20)).reverse()); },
       get_update() { return Promise.resolve(null); },   // no update in browser preview
@@ -99,10 +100,11 @@
     ov.innerHTML = '<div class="hdpi-sheet"><h3>Ayarlar <span class="x">✕</span></h3>'
       + '<div class="hdpi-grp">Ağ</div>'
       + '<div class="hdpi-row"><div class="t">Bypass Modu<small id="hdpiModeSub"></small></div><div class="hdpi-pick" id="hdpiMode"></div></div>'
-      + '<div class="hdpi-row"><div class="t">DNS<small>Güvenli çözümleyici</small></div><div class="hdpi-pick" id="hdpiDns"></div></div>'
-      + '<div class="hdpi-row"><div class="t">Güvenli DNS<small>Şifreli DNS</small></div><div class="hdpi-sw" id="hdpiSwDns"></div></div>'
+      + '<div class="hdpi-row" id="hdpiDnsRow"><div class="t">DNS<small>Güvenli çözümleyici</small></div><div class="hdpi-pick" id="hdpiDns"></div></div>'
+      + '<div class="hdpi-row" id="hdpiDohRow"><div class="t">Güvenli DNS<small>Şifreli DNS</small></div><div class="hdpi-sw" id="hdpiSwDns"></div></div>'
       + '<div class="hdpi-grp">Sistem</div>'
-      + '<div class="hdpi-row"><div class="t">Açılışta başlat<small>Windows ile</small></div><div class="hdpi-sw" id="hdpiSwAuto"></div></div>'
+      + '<div class="hdpi-row"><div class="t">Açılışta başlat<small id="hdpiAutoSub">Windows ile</small></div><div class="hdpi-sw" id="hdpiSwAuto"></div></div>'
+      + '<div class="hdpi-row" id="hdpiEngRow" style="display:none"><div class="t">Korumayı da aç<small>Girişte parola sorar</small></div><div class="hdpi-sw" id="hdpiSwEng"></div></div>'
       + '<div class="hdpi-grp" id="hdpiUpdGrp">Güncelleme</div>'
       + '<div class="hdpi-row" id="hdpiUpdRow"><div class="t">Sürüm<small id="hdpiVer">—</small></div><div class="hdpi-pick" id="hdpiChk">Denetle</div></div>'
       + '<div class="hdpi-updmsg" id="hdpiUpdMsg"></div></div>';
@@ -111,7 +113,8 @@
     ov.querySelector("#hdpiMode").addEventListener("click", async () => { const s = await getState(); await T().set_mode(s.mode === "all" ? "selective" : "all"); syncPanel(); });
     ov.querySelector("#hdpiDns").addEventListener("click", async () => { const s = await getState(); const i = DNS.findIndex(d => d[0] === s.dns); await T().set_dns(DNS[(i + 1) % DNS.length][0]); syncPanel(); });
     ov.querySelector("#hdpiSwDns").addEventListener("click", async (e) => { e.currentTarget.classList.toggle("on"); await T().set_dns_enabled(e.currentTarget.classList.contains("on")); });
-    ov.querySelector("#hdpiSwAuto").addEventListener("click", async (e) => { e.currentTarget.classList.toggle("on"); await T().set_autostart(e.currentTarget.classList.contains("on")); });
+    ov.querySelector("#hdpiSwAuto").addEventListener("click", async (e) => { e.currentTarget.classList.toggle("on"); await T().set_autostart(e.currentTarget.classList.contains("on")); syncPanel(); });
+    ov.querySelector("#hdpiSwEng").addEventListener("click", async (e) => { e.currentTarget.classList.toggle("on"); await T().set_autostart_engine(e.currentTarget.classList.contains("on")); });
     ov.querySelector("#hdpiChk").addEventListener("click", (e) => runUpdateCheck(e.currentTarget, ov.querySelector("#hdpiUpdMsg")));
     return ov;
   }
@@ -168,6 +171,14 @@
     panel.querySelector("#hdpiDns").textContent = s.dns_name || "Cloudflare";
     panel.querySelector("#hdpiSwDns").classList.toggle("on", !!s.dns_enabled);
     panel.querySelector("#hdpiSwAuto").classList.toggle("on", !!s.autostart);
+    // The Mac engine resolves over encrypted DNS itself and never touches the
+    // system's, so the two DNS rows would be switches that do nothing there.
+    const mac = s.platform === "mac";
+    panel.querySelector("#hdpiDnsRow").style.display = mac ? "none" : "";
+    panel.querySelector("#hdpiDohRow").style.display = mac ? "none" : "";
+    panel.querySelector("#hdpiAutoSub").textContent = mac ? "Mac açılınca" : "Windows ile";
+    panel.querySelector("#hdpiEngRow").style.display = mac && s.autostart ? "" : "none";
+    panel.querySelector("#hdpiSwEng").classList.toggle("on", !!s.autostart_engine);
     // Lite has no updater, so the update section goes.
     const lite = s.edition === "lite";
     ["#hdpiUpdGrp", "#hdpiUpdRow", "#hdpiUpdMsg"].forEach(q => {

@@ -1,0 +1,11 @@
+"on" = "Koruma açık";
+"off" = "Kapalı";
+"starting" = "Açılıyor…";
+"tap" = "Açmak için dokun";
+"stats" = "%@ · %@ bağlantı";
+"sites" = "Tüm siteler";
+"dns" = "Şifreli DNS";
+"autostart" = "Açılışta başlat";
+"toggle" = "Korumayı aç / kapat";
+"denied" = "Korumayı açmak için VPN isteğine izin ver.";
+"failed" = "Koruma başlatılamadı.";

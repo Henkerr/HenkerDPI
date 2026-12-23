@@ -1,0 +1,23 @@
+# What every release is tried against. One "kind host" per line.
+#   blocked   the line may block it; it has to open
+#   fragile   nobody blocks it, but it refuses a reshaped ClientHello; it has to keep opening
+#   normal    an ordinary site
+#   badcert   its certificate is wrong on purpose; it must NOT open
+blocked discord.com
+blocked gateway.discord.gg
+blocked x.com
+blocked www.instagram.com
+fragile www.turkiye.gov.tr
+fragile www.gib.gov.tr
+fragile www.mhrs.gov.tr
+fragile www.isbank.com.tr
+fragile www.akbank.com
+fragile www.yapikredi.com.tr
+fragile www.ziraatbank.com.tr
+normal www.google.com
+normal github.com
+normal www.wikipedia.org
+badcert expired.badssl.com
+badcert wrong.host.badssl.com
+badcert self-signed.badssl.com
+badcert untrusted-root.badssl.com

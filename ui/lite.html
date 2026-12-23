@@ -54,22 +54,26 @@ function dur(sec) {
   const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
   return h ? h + " sa " + m + " dk" : m ? m + " dk " + s + " sn" : s + " sn";
 }
+let busy = false;
 function render(s) {
   const on = !!s.running;
   $("pwr").classList.toggle("on", on);
   $("pwr").setAttribute("aria-pressed", on ? "true" : "false");
   $("st").classList.toggle("on", on);
-  $("stT").textContent = on ? "Koruma açık" : "Kapalı";
-  $("stD").textContent = on ? dur(s.uptime) + " · " + fmt(s.bypassed) + " bağlantı" : "Açmak için dokun";
+  const wait = !!s.starting;          // Mac: measuring the line, then the password prompt
+  $("pwr").disabled = busy || wait;
+  $("stT").textContent = on ? "Koruma açık" : wait ? "Açılıyor…" : "Kapalı";
+  $("stD").textContent = on ? dur(s.uptime) + " · " + fmt(s.bypassed) + " bağlantı"
+    : wait ? "macOS parola isterse onayla" : "Açmak için dokun";
   $("fMode").textContent = s.mode === "all" ? "Tüm siteler" : "Seçili kategoriler";
-  $("fDns").textContent = s.dns_enabled ? "DNS: " + (s.dns_name || "Cloudflare") : "DNS: sistem";
+  $("fDns").textContent = s.platform === "mac" ? "Şifreli DNS" : s.dns_enabled ? "DNS: " + (s.dns_name || "Cloudflare") : "DNS: sistem";
 }
 const P = HDPI.poll(render);
 $("pwr").addEventListener("click", async () => {
   const b = $("pwr"); if (b.disabled) return;
-  b.disabled = true;
+  busy = b.disabled = true;
   try { await HDPI.toggle(); } catch (e) {}
-  b.disabled = false; P.tick();
+  busy = b.disabled = false; P.tick();
 });
 $("gear").addEventListener("click", () => HDPI.openSettings());
 </script>

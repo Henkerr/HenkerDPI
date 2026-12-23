@@ -64,6 +64,7 @@ class BypassEngine:
         self._resolver = dnsq.DohResolver()
         self.stats = {"bypassed": 0, "passed": 0}
         self.running = False
+        self.started_at = 0.0             # when the bypass really came up
         # Reentrant: a signal can land on a thread that is already inside
         # _cleanup, and a plain Lock would deadlock it against itself.
         self._cleaned = threading.RLock()
@@ -93,11 +94,10 @@ class BypassEngine:
         self._settings = load_settings()
 
         try:
-            # Heal a configuration left behind by a run that was killed. This
-            # happens before anything else so a broken previous state can never
-            # be snapshotted as if it were the user's own.
-            self._sysproxy.restore_from_journal()
-
+            # A journal left by a run that was killed is not restored here. This
+            # start is about to publish its own PAC over the stale one, so a
+            # restore first would only cost a second password prompt. apply()
+            # keeps that journal, and stopping puts the user's settings back.
             self._proxy = DesyncProxy(
                 self._resolver,
                 technique=lambda: self._technique,
@@ -121,6 +121,7 @@ class BypassEngine:
             atexit.register(self._cleanup)
             self._install_signal_handlers()
 
+            self.started_at = time.time()
             self.running = True
             self._log(t("engine_active"))
             self._log("[*] Mode: %s"

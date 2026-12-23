@@ -11,6 +11,7 @@ whether this hostname is in scope, open the upstream connection with the
 measured desync applied to the first flush, then pipe bytes.
 """
 
+import json
 import socket
 import struct
 import threading
@@ -275,8 +276,9 @@ class DesyncProxy:
             decision = '  return "%s";' % self._proxy_directive()
         else:
             patterns = "".join(
-                '  if (dnsDomainIs(host, "%s") || host == "%s") return "%s";\n'
-                % (d if d.startswith(".") else "." + d, d,
+                '  if (dnsDomainIs(host, %s) || host == %s) return "%s";\n'
+                # A domain is typed by hand; json.dumps keeps it one JS string.
+                % (json.dumps(d if d.startswith(".") else "." + d), json.dumps(d),
                    self._proxy_directive())
                 for d in sorted(domains))
             decision = patterns + '  return "DIRECT";'
@@ -396,14 +398,18 @@ class DesyncProxy:
                     return sock, b""       # nothing sent, nothing to verify
                 sock.settimeout(FIRST_BYTE_TIMEOUT)
                 reply = sock.recv(PIPE_CHUNK)
-                if reply:
+                # A server that dislikes the new framing may say so in a TLS alert
+                # instead of closing: an answer, but not a working connection.
+                refused = first[:1] == b"\x16" and reply[:1] != b"\x16"
+                if reply and not (refused and attempt != attempts[-1]):
                     if attempt != technique:
                         self._log("[*] %s — reshaped handshake refused, sent "
                                   "untouched" % host)
                         self._remember_fallback(host)
                     self._count(attempt)
                     return sock, reply
-                last = OSError("server closed without replying")
+                last = OSError("server refused the handshake" if reply else
+                               "server closed without replying")
             except OSError as e:
                 last = e
             _close(sock)

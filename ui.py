@@ -49,6 +49,7 @@ class Api:
     def set_dns(self, d):         return _call("set_dns", d)
     def set_dns_enabled(self, b): return _call("set_dns_enabled", b)
     def set_autostart(self, b):   return _call("set_autostart", b)
+    def set_autostart_engine(self, b): return _call("set_autostart_engine", b)
     def set_theme(self, tk):      return _call("set_theme", tk)
     def get_log(self, n=20):      return _call("get_log", n)
     def get_update(self):         return _call("get_update")
@@ -198,8 +199,20 @@ def _ensure_webview2():
     return False
 
 
+def _skip_reverse_dns():
+    """Mac: keep the page server from stalling before it listens.
+
+    http.server looks up the host name of 127.0.0.1 between bind() and listen().
+    Inside the .app that query can hang in mDNS (36 s measured), and the window
+    stays blank for all of it. Nothing here uses the name it returns.
+    """
+    if sys.platform == "darwin":
+        socket.getfqdn = lambda name="": name or "localhost"
+
+
 def main():
     global WIN
+    _skip_reverse_dns()
     if not _ensure_webview2():
         return
     theme = _saved_theme()

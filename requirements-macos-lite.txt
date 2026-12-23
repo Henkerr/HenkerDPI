@@ -1,0 +1,6 @@
+# HenkerDPI Lite for macOS: the web-view window and the menu-bar item.
+# The full Mac app uses Tk instead and needs none of this (see requirements.txt).
+# pyobjc arrives as a dependency of both.
+Pillow==13.0.0
+pystray==0.19.5
+pywebview==6.1

@@ -1,0 +1,58 @@
+# XcodeGen project: run `xcodegen` in this folder, then open HenkerDPILite.xcodeproj.
+# The bundle id and team belong to whoever ships the build. Put your own in
+# Local.xcconfig (not committed); Config.xcconfig explains the two lines.
+name: HenkerDPILite
+options:
+  deploymentTarget: { iOS: "16.0" }
+  createIntermediateGroups: true
+configFiles: { Debug: Config.xcconfig, Release: Config.xcconfig }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  HenkerDPILite:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies: [{ target: Tunnel }]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: "$(HDPI_BUNDLE_ID)", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
+    info:
+      path: App/Info.plist
+      properties: &version
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDisplayName: HenkerDPI Lite
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, tr]
+        HDPITunnelBundleID: "$(HDPI_BUNDLE_ID).tunnel"
+        # Only the system's own TLS is used, which is exempt from export filings.
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: { UIColorName: Background }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
+           UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements: &tunnel
+      path: App/App.entitlements
+      properties: { com.apple.developer.networking.networkextension: [packet-tunnel-provider] }
+  Tunnel:
+    type: app-extension
+    platform: iOS
+    sources: [Tunnel, Core]
+    settings: { PRODUCT_BUNDLE_IDENTIFIER: "$(HDPI_BUNDLE_ID).tunnel" }
+    info:
+      path: Tunnel/Info.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDisplayName: HenkerDPI Lite
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PacketTunnelProvider"
+    entitlements:
+      path: Tunnel/Tunnel.entitlements
+      properties: { com.apple.developer.networking.networkextension: [packet-tunnel-provider] }
