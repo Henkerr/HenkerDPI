@@ -50,6 +50,7 @@ class Engine(
     private val tun: FileDescriptor,
     private val dns: Dns,
     private val technique: () -> String,
+    private val sites: () -> Set<String>?,             // the only ones to reshape; null means all
     private val onBypass: () -> Unit,
 ) {
     private val selector = Selector.open()
@@ -204,7 +205,9 @@ class Engine(
             443 -> write(Packets.unreachable(p))
             else -> {
                 val flow = udp[sport] ?: openUdp(src, sport) ?: return
-                if (technique() != "none" && !Routes.isLocal(dst) && Desync.opensCall(p, h + 8, end - h - 8))
+                // A call names no site; Discord's are the ones that get cut.
+                if (Desync.opensCall(p, h + 8, end - h - 8) && technique() != "none" && !Routes.isLocal(dst) &&
+                    Options.covers(sites(), "discord.media"))
                     flow.decoy(dst, dport)
                 flow.send(ByteBuffer.wrap(p, h + 8, end - h - 8), dst, dport)
             }
@@ -492,13 +495,15 @@ class Engine(
                 releaseHello(if (Routes.isLocal(key.dst)) "none" else technique())
         }
 
-        private fun releaseHello(technique: String) {
+        private fun releaseHello(wanted: String) {
             val first = hello?.peek() ?: return
             hello = null
             if (first.isEmpty()) return
+            val name = Desync.sni(first)
+            val technique = if (Options.covers(sites(), name)) wanted else "none"
             attempt = technique
             if (technique != "none" && Desync.recordLength(first) > 0) {
-                host = Desync.sni(first) ?: key.dst.toString()
+                host = name ?: key.dst.toString()
                 if (host in blocked) other = "none" else { attempt = "none"; other = technique }
                 trial = Fifo().also { it.append(first, 0, first.size) }
                 helloSize = first.size

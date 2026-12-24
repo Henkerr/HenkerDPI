@@ -7,6 +7,8 @@ NASIL ÇALIŞIR
 • Hangi yöntemin işe yaradığını hattında kendisi ölçer ve o ağ için hatırlar.
 • Tarayıcı dahil, telefondaki bütün uygulamalar için çalışır.
 • Site adları şifreli DNS ile sorulur.
+• Yöntemi, DNS hizmetini, siteleri ve temayı istersen Ayarlar'dan kendin seçersin.
+• VPN açıkken çalışmayan bir uygulamayı korumanın dışında bırakabilirsin.
 
 NEDEN VPN İZNİ İSTİYOR
 Android, bütün uygulamaların bağlantısını düzenleme iznini yalnızca VpnService ile verir. Bu yüzden ilk açılışta VPN izni sorulur ve durum çubuğunda anahtar simgesi çıkar. Buradaki "VPN" telefonunun içinde başlar ve orada biter. Trafiğin bize ait bir sunucudan geçmez, doğrudan gideceği siteye gider.

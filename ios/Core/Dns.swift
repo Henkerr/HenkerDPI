@@ -3,7 +3,16 @@ import Foundation
 /// Answers DNS over HTTPS, with plain DNS as the last resort.
 final class Dns: @unchecked Sendable {
     // By address: a line that forges DNS cannot be trusted to find them by name.
-    static let servers = ["1.1.1.1", "8.8.8.8", "9.9.9.9"]
+    static let servers = Options.resolvers
+    private var preferred: String?
+    /// The chosen one goes first; the others still step in when it does not answer.
+    var order: [String] {
+        let first = lock.withLock { preferred }
+        return Self.servers.filter { $0 == first } + Self.servers.filter { $0 != first }
+    }
+    func prefer(_ server: String?) {
+        if lock.withLock({ defer { preferred = server }; return preferred != server }) { forget() }
+    }
     /// The network's own resolvers, the only ones that know its local names.
     var systemServers: [String] = []
 
@@ -29,7 +38,8 @@ final class Dns: @unchecked Sendable {
         if Self.isLocal(name), let r = await plain(query, systemServers) { return r }
         // Every request saved is a radio that stays asleep and a page that opens sooner.
         if let r = cached(query, name, type) { return r }
-        for server in Self.servers {
+        let order = self.order
+        for server in order {
             var r = URLRequest(url: URL(string: "https://\(server)/dns-query")!)
             r.httpMethod = "POST"
             r.httpBody = Data(query)
@@ -43,7 +53,7 @@ final class Dns: @unchecked Sendable {
                 return b
             }
         }
-        return await plain(query, systemServers + Self.servers)
+        return await plain(query, systemServers + order)
     }
 
     /// Answers can differ between networks, so a new one starts empty.

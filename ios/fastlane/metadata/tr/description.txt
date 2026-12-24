@@ -7,6 +7,7 @@ NASIL ÇALIŞIR
 • Hangi yöntemin işe yaradığını hattında kendisi ölçer ve o ağ için hatırlar.
 • Tarayıcı dahil, iPhone ve iPad'deki bütün uygulamalar için çalışır.
 • Site adları şifreli DNS ile sorulur.
+• Yöntemi, DNS hizmetini, siteleri ve temayı istersen Ayarlar'dan kendin seçersin.
 
 NEDEN VPN İZNİ İSTİYOR
 iOS, bütün uygulamaların bağlantısını düzenleme iznini yalnızca VPN olarak verir. Bu yüzden ilk açılışta VPN izni sorulur ve ekranda VPN simgesi çıkar. Buradaki "VPN" cihazının içinde başlar ve orada biter. Trafiğin bize ait bir sunucudan geçmez, doğrudan gideceği siteye gider.

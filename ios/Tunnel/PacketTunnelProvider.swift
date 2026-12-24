@@ -6,11 +6,19 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private let log = Logger(subsystem: "HenkerDPI", category: "tunnel")
     private let dns = Dns()
     private let monitor = NWPathMonitor()
+    private let queue = DispatchQueue(label: "path")   // owns everything below
     private var engine: Engine?
     private var network: String?
     private var tuning: Task<Void, Never>?
+    private var measuring = false, round = 0
+    private var chosen = Options()
 
     override func startTunnel(options: [String: NSObject]?) async throws {
+        // The app hands over its settings when it starts the tunnel. Started from iOS
+        // Settings there are none, so the last ones are kept on this side as well.
+        if let d = options?["options"] as? Data { UserDefaults.standard.set(d, forKey: "options") }
+        chosen = Self.decode(UserDefaults.standard.data(forKey: "options"))
+        dns.prefer(chosen.resolver)
         dns.systemServers = Self.systemServers()       // before our own replaces them
 
         let s = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
@@ -30,10 +38,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             flow.writePackets(packets.map { Data($0) }, withProtocols: Array(repeating: NSNumber(value: AF_INET), count: packets.count))
         }
         engine = e
+        e.sites = chosen.sites
         e.start()
         read(e)
         monitor.pathUpdateHandler = { [weak self] in self?.pathChanged($0) }
-        monitor.start(queue: DispatchQueue(label: "path"))
+        monitor.start(queue: queue)
     }
 
     private func read(_ e: Engine) {
@@ -62,38 +71,82 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         return "\(link.type)|" + (v4.isEmpty ? path.gateways : v4).map { "\($0)" }.sorted().joined(separator: ",")
     }
 
-    /// Use what this network is known to need, else measure it while traffic already flows.
+    /// Use what was chosen or what this network is known to need, else measure it while
+    /// traffic already flows.
     private func tune(_ id: String) {
         tuning?.cancel()
+        measuring = false
+        round += 1
+        if let t = chosen.technique {
+            engine?.technique = t
+            return
+        }
         let known = UserDefaults.standard.dictionary(forKey: "techniques") as? [String: String] ?? [:]
         if let t = known[id], Desync.techniques.contains(t) {
             engine?.technique = t
             return
         }
         engine?.technique = Desync.techniques[0]
-        tuning = Task { [dns, log, weak self] in
+        measuring = true
+        tuning = Task { [dns, queue, round, weak self] in
             let (best, sure) = await Tuner(dns: dns, cancelled: { Task.isCancelled }).choose()
-            if Task.isCancelled { return }
-            self?.engine?.technique = best
-            log.info("technique \(best, privacy: .public) sure=\(sure)")
-            if sure {
-                var all = UserDefaults.standard.dictionary(forKey: "techniques") as? [String: String] ?? [:]
-                all[id] = best
-                UserDefaults.standard.set(all, forKey: "techniques")
-            }
+            queue.async { if self?.round == round { self?.measured(id, best, sure) } }
         }
+    }
+
+    private func measured(_ id: String, _ best: String, _ sure: Bool) {
+        measuring = false
+        engine?.technique = best
+        log.info("technique \(best, privacy: .public) sure=\(sure)")
+        if sure {
+            var all = UserDefaults.standard.dictionary(forKey: "techniques") as? [String: String] ?? [:]
+            all[id] = best
+            UserDefaults.standard.set(all, forKey: "techniques")
+        }
+    }
+
+    private static func decode(_ d: Data?) -> Options {
+        var o = d.flatMap { try? JSONDecoder().decode(Options.self, from: $0) } ?? Options()
+        if let t = o.technique, !Options.techniques.contains(t) { o.technique = nil }
+        return o
+    }
+
+    /// Settings changed while on: they count from the next connection.
+    private func apply(_ d: Data) {
+        let new = Self.decode(d), retune = new.technique != chosen.technique
+        UserDefaults.standard.set(d, forKey: "options")
+        chosen = new
+        dns.prefer(new.resolver)
+        engine?.sites = new.sites
+        if retune, let network { tune(network) }
     }
 
     override func stopTunnel(with reason: NEProviderStopReason) async {
         monitor.cancel()
-        tuning?.cancel()
-        let e = engine
-        engine = nil
+        let e = queue.sync { () -> Engine? in
+            tuning?.cancel()
+            round += 1
+            defer { engine = nil }
+            return engine
+        }
         e?.stop()
     }
 
+    /// First byte: 1 only asks for the numbers, 2 brings new settings, 3 measures the line again.
     override func handleAppMessage(_ message: Data) async -> Data? {
-        Data(String(engine?.bypassed ?? 0).utf8)
+        await withCheckedContinuation { done in
+            queue.async { [self] in
+                switch message.first {
+                case 2: apply(Data(message.dropFirst()))
+                case 3:
+                    UserDefaults.standard.removeObject(forKey: "techniques")
+                    if let network { tune(network) }
+                default: break
+                }
+                let e = engine
+                done.resume(returning: Data("\(e?.bypassed ?? 0) \(e?.technique ?? "") \(measuring ? 1 : 0)".utf8))
+            }
+        }
     }
 
     /// The network's own IPv4 resolvers, for names only they know.

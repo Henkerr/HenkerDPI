@@ -24,7 +24,7 @@ publish have to be in `dist/`, built after the last change.
 | Dependencies | No known flaw in the packages we ship |
 | Certificates | Expired, wrong-name, self-signed and untrusted ones are refused through the app, on all three |
 | TLS | The app and the site still agree on TLS 1.3, and the handshake arrives byte for byte |
-| DNS | Phones: every question is answered inside the tunnel over HTTPS; an answer about another name is not stored |
+| DNS | Phones: every question is answered inside the tunnel over an encrypted connection; an answer about another name is not stored |
 | Hostile input | Hundreds of thousands of broken packets, names and handshakes do not stop the app |
 | Refusals | A server or a line that answers with a reset, silence, an alert or a hang-up is retried correctly |
 | Sites | `tools/release_sites.txt`: blocked ones open, banks and e-Devlet keep working |
@@ -38,12 +38,13 @@ test that shows it before fixing it.
 No emulator can stand in for these. Do them on an iPhone, an iPad and an Android phone, on the
 build that will be published, and write the date and the device next to each in the release notes.
 
-- [ ] Install over the previous version; the app still starts, and the autostart choice is kept
+- [ ] Install over the previous version; the app still starts, and the settings are kept
 - [ ] Discord: text loads, a **voice call lasts five minutes**, and so does a video call
 - [ ] A bank app and e-Devlet: signing in works with the bypass on
 - [ ] Wi-Fi to mobile data and back, during a call and during a download
 - [ ] Aeroplane mode on and off; phone locked for an hour: still connected
-- [ ] Phone restarted with autostart on: connected without opening the app
+- [ ] Phone restarted: off until switched on. On Android with *Always-on VPN*: connected by itself
+- [ ] Settings, while switched on: a method, a DNS service, chosen sites, both looks; on Android an app kept outside
 - [ ] Switched off: the VPN sign disappears and the internet works
 - [ ] One day of normal use: battery share in Settings looks reasonable
 - [ ] Mac: quit the app, then Settings > Network > Proxies looks as it did before

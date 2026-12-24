@@ -9,6 +9,7 @@ failed but something could not be run. Not run is not passed.
 """
 import glob
 import ipaddress
+import json
 import os
 import plistlib
 import re
@@ -34,7 +35,7 @@ A = "{http://schemas.android.com/apk/res/android}"
 # Widening any of these is a decision about the people who install the app. Make it here,
 # on purpose, not by accident somewhere else.
 PERMISSIONS = {"INTERNET", "ACCESS_NETWORK_STATE", "CHANGE_NETWORK_STATE", "FOREGROUND_SERVICE",
-               "FOREGROUND_SERVICE_SYSTEM_EXEMPTED", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED"}
+               "FOREGROUND_SERVICE_SYSTEM_EXEMPTED", "POST_NOTIFICATIONS"}
 ENTITLEMENTS = {"com.apple.developer.networking.networkextension": ["packet-tunnel-provider"]}
 HOSTS = {
     "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",     # DNS over HTTPS
@@ -165,6 +166,16 @@ def versions():
     got = re.search(r"^MARKETING_VERSION = (.+)", text, re.M)[1]
     assert got == want, "iPhone says %s, config.py says %s" % (got, want)
     return "%s, iPhone build %s" % (want, re.search(r"^CURRENT_PROJECT_VERSION = (.+)", text, re.M)[1])
+
+
+def site_groups():
+    """The phones carry their own copy of the desktop's categories."""
+    with open("mobile/sites.json") as f:
+        have = json.load(f)
+    want = json.loads(sh(sys.executable, "-c", "import config, json; print(json.dumps("
+                         "{k: v['domains'] for k, v in config.CATEGORIES.items()}))"))
+    assert have == want, "mobile/sites.json is not what config.py says"
+    return "%d groups, %d names" % (len(have), sum(map(len, have.values())))
 
 
 # ---- suites without a network
@@ -346,7 +357,7 @@ def android_live():
 STAGES = [                                     # what is in one stage runs side by side
     [("Android permissions and doors", android_manifest), ("iPhone rights", iphone_rights),
      ("risky code", risky_code), ("servers contacted", contacted_hosts), ("secrets", secrets),
-     ("versions agree", versions), ("Mac suite", mac_suite), ("Android suite", android_suite),
+     ("versions agree", versions), ("site groups agree", site_groups), ("Mac suite", mac_suite), ("Android suite", android_suite),
      ("iPhone suite", iphone_suite)],
     [("Mac package", mac_package), ("Android package", android_package), ("iPhone package", iphone_package),
      ("known flaws in packages", known_flaws)],

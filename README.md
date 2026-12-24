@@ -4,18 +4,24 @@
 
 # HenkerDPI
 
-**General-purpose DPI bypass for Windows and macOS**
+**General-purpose DPI bypass for Windows and macOS, with a Lite app for Android and iPhone**
 
 [![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?logo=windows)](https://github.com/Henkerr/HenkerDPI)
 [![macOS](https://img.shields.io/badge/macOS-11%2B-black?logo=apple)](https://github.com/Henkerr/HenkerDPI)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android--install-the-apk)
+[![iOS](https://img.shields.io/badge/iOS-16%2B-lightgrey?logo=apple)](#ios--from-source)
 [![Python](https://img.shields.io/badge/python-3.10%2B-yellow?logo=python)](https://python.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 ### [⬇ Download HenkerDPI](https://github.com/Henkerr/HenkerDPI/releases/latest)
 
-<sub>One release carries both platforms — pick your file from its assets.</sub>
+<sub>One release carries Windows and macOS — pick your file from its assets.</sub>
 
 <sub>Or use the [download page](https://henkerr.github.io/HenkerDPI/), which leads with your own.</sub>
+
+### [⬇ Download the Android APK](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-2/HenkerDPI-Lite-android.apk)
+
+<sub>HenkerDPI Lite, test version, Android 8.0+ — [how to install it](#android--install-the-apk).</sub>
 
 </div>
 
@@ -26,12 +32,12 @@
 | **macOS** · Apple Silicon | `HenkerDPI-macOS-arm64.dmg` | macOS 11+ |
 | **macOS** · Intel | `HenkerDPI-macOS-x86_64.dmg` | macOS 11+ |
 | **macOS** (Lite) | `HenkerDPI-Lite-macOS-arm64.dmg` / `-x86_64.dmg` | macOS 11+ |
-| **Android** (Lite, test version) | [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-1/HenkerDPI-Lite-android.apk) | Android 8.0+ |
+| **Android** (Lite, test version) | [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-2/HenkerDPI-Lite-android.apk) | Android 8.0+ |
 
 Every release publishes the SHA-256 of its assets. Installation steps for both are under
 [Installation](#installation).
 
-**On a phone:** the Android APK is a test version with [its own release page](https://github.com/tariktunc/HenkerDPI/releases/tag/lite-3.1.0-1);
+**On a phone:** the Android APK is a test version with [its own release page](https://github.com/tariktunc/HenkerDPI/releases/tag/lite-3.1.0-2);
 see [how to install it](#android--install-the-apk). For iPhone, Lite is built from source for now; see [Android and iOS](#android-and-ios).
 
 A general-purpose DPI (Deep Packet Inspection) bypass tool for **Windows** and **macOS**. Access any blocked website freely without a VPN.
@@ -235,6 +241,7 @@ HenkerDPI/
 │
 ├── android/           — Lite for Android (Kotlin, VpnService)
 ├── ios/               — Lite for iPhone and iPad (Swift, packet tunnel)
+├── mobile/            — the site groups both phone apps offer
 │
 ├── launch.bat         — run from source, self-elevating (dev convenience)
 ├── HenkerDPI.spec     — PyInstaller build definition (Windows)
@@ -359,10 +366,15 @@ port shares those modules instead of copying them.
 
 ## Android and iOS
 
-Lite on a phone is one power button and a start-automatically switch. There is no account, no
+<p align="center">
+  <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="230" alt="Lite on Android, switched on: one round power button">
+  <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="230" alt="The settings page: theme, method, encrypted DNS, sites and apps left outside">
+</p>
+
+Lite on a phone is one power button; everything else decides itself. There is no account, no
 server and no root or jailbreak: the app registers itself as the phone's VPN, and the "VPN" ends
 inside the phone. Every connection leaves for its real destination from there, and names are
-resolved over DNS-over-HTTPS. A site is first tried exactly as the app asked for it; only when the
+resolved over encrypted DNS. A site is first tried exactly as the app asked for it; only when the
 line cuts that off is the TLS handshake reshaped, the way the macOS build does it. Encryption stays
 between the app and the site: nothing is decrypted, and a wrong certificate is still refused.
 
@@ -373,10 +385,25 @@ between the app and the site: nothing is decrypted, and a wrong certificate is s
   in front of it, so that the line does not recognise it.
 - **One VPN at a time.** Both systems allow a single VPN, so a real one and HenkerDPI cannot run
   together.
+- **It does not start with the phone.** On Android, the system's own *Always-on VPN* does that.
+
+### Settings on the phone
+
+Nothing here has to be touched. The gear on the main screen opens it, and a change takes effect at
+once, also while the protection is on.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Theme | Dark | Dark, light, or the same as the phone |
+| Method | Automatic | Automatic measures each network. A method chosen by hand is used on every network |
+| Measure the line again | | Forgets what was measured on every network and measures this one again |
+| Encrypted DNS | Cloudflare | Cloudflare, Google or Quad9. The other two are asked when the chosen one does not answer |
+| Sites | All sites | All sites, or only the groups you pick and the addresses you add |
+| Left outside (Android) | None | Apps that keep the normal connection, such as a bank app that refuses to run beside a VPN |
 
 ### Android — Install the APK
 
-1. On the phone, open [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-1/HenkerDPI-Lite-android.apk).
+1. On the phone, open [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-2/HenkerDPI-Lite-android.apk).
 2. Android asks whether this browser may install apps. Allow it, then tap **Install**.
 3. Open HenkerDPI Lite, tap the round button and accept the VPN request.
 

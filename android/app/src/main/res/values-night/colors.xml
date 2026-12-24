@@ -1,0 +1,8 @@
+<resources>
+    <color name="page">#0A0B0D</color>
+    <color name="card">#141518</color>
+    <color name="line">#24262B</color>
+    <color name="text">#F4F6F9</color>
+    <color name="text2">#9499A6</color>
+    <color name="accent">#3DDC84</color>
+</resources>

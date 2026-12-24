@@ -1,0 +1,3 @@
+New settings: dark and light theme, method, encrypted DNS, sites, and apps kept outside the protection.
+Starting with the phone was removed.
+Quad9 DNS now answers.

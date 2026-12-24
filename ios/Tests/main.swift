@@ -70,6 +70,16 @@ func unitTests() {
     precondition(dns.cached(again, "discord.com", 1, now: 0) == nil)
     precondition(Dns.isLocal("nas.local") && Dns.isLocal("router") && !Dns.isLocal("x.com"))
     precondition(Routes.isLocal(Packets.ip("192.168.1.1")) && !Routes.isLocal(Packets.ip("198.18.0.1")))
+    precondition(Options.techniques == Desync.techniques.filter { $0 != "none" })
+    let some: Set = ["discord.com", "bbc.co.uk"]
+    for h in ["discord.com", "GATEWAY.discord.com", "www.bbc.co.uk"] { precondition(Options.covers(some, h), h) }
+    for h in ["notdiscord.com", "com", "co.uk", "", "discord.com.evil.example", nil] { precondition(!Options.covers(some, h), h ?? "nil") }
+    precondition(Options.covers(nil, nil) && !Options.covers([], "discord.com"))
+    precondition(Options.names(" https://www.Roblox.com/home?x=1, wattpad.com;\nroblox.com  a.b:443 localhost . ") == ["roblox.com", "wattpad.com", "a.b"])
+    let o = Options(technique: "oob", resolver: "9.9.9.9", sites: some)
+    precondition(try! JSONDecoder().decode(Options.self, from: JSONEncoder().encode(o)) == o)
+    dns.prefer("9.9.9.9"); precondition(dns.order == ["9.9.9.9", "1.1.1.1", "8.8.8.8"])
+    dns.prefer("6.6.6.6"); precondition(dns.order == Dns.servers)      // never one we do not know
     print("unit tests ok")
 }
 

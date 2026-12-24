@@ -184,19 +184,20 @@ class BypassEngine:
         try:
             if self._cleanup_done:
                 return
-            # Order matters: the proxy setting is what takes a user offline if
-            # it is left behind, so it goes first and unconditionally.
-            reverted = False
-            try:
-                reverted = self._sysproxy.revert()
-            except Exception as e:
-                self._log("[!] Proxy geri alinamadi: %s" % e)
+            # The proxy goes first: the restore can wait minutes on a password
+            # prompt, and the window already says "off". Nobody is stranded
+            # meanwhile, a PAC whose proxy is gone means a direct connection.
             if self._proxy is not None:
                 try:
                     self._proxy.stop()
                 except Exception:
                     pass
                 self._proxy = None
+            reverted = False
+            try:
+                reverted = self._sysproxy.revert()
+            except Exception as e:
+                self._log("[!] Proxy geri alinamadi: %s" % e)
             # Latch only on a restore that actually happened. A cancelled
             # password prompt has to leave the next caller free to try again —
             # the user's network is still pointed at us until one succeeds.

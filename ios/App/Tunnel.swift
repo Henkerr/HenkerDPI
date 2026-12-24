@@ -4,19 +4,16 @@ import NetworkExtension
 /// straight to its server, and the work happens in the extension on this phone.
 @MainActor
 final class Tunnel: ObservableObject {
-    enum Phase { case off, starting, on }
+    enum Phase { case off, starting, on, stopping }
 
     @Published private(set) var phase = Phase.off
     @Published private(set) var bypassed = 0
+    @Published private(set) var technique = ""         // in use now
+    @Published private(set) var measuring = false
     @Published private(set) var problem: String?
-    @Published var autostart = UserDefaults.standard.bool(forKey: "autostart") {
-        didSet {
-            UserDefaults.standard.set(autostart, forKey: "autostart")
-            if phase != .off { Task { try? await configure(onDemand: autostart) } }
-        }
-    }
 
     private var manager: NETunnelProviderManager?
+    private var busy = false                           // between the tap and iOS taking over
     var since: Date? { manager?.connection.connectedDate }
 
     init() {
@@ -24,63 +21,103 @@ final class Tunnel: ObservableObject {
             Task { @MainActor in self?.update() }
         }
         Task {
-            manager = try? await NETunnelProviderManager.loadAllFromPreferences().first
+            manager = try? await current()
+            // Set by the "Start on boot" switch of earlier builds: iOS would turn us on by itself.
+            if manager?.isOnDemandEnabled == true { try? await configure() }
             update()
         }
     }
 
-    func toggle() {
+    func toggle(_ options: Options) {
         problem = nil
-        Task { phase == .off ? await start() : await stop() }
+        Task { phase == .off ? await start(options) : await stop() }
     }
 
-    private func start() async {
+    private func start(_ options: Options) async {
         phase = .starting
-        do {
-            try await configure(onDemand: autostart)
-        } catch {
-            phase = .off
-            problem = "denied"
-            return
-        }
-        do { try manager?.connection.startVPNTunnel() } catch { phase = .off; problem = "failed" }
+        busy = true
+        defer { busy = false; update() }
+        do { try await configure() } catch { problem = "denied"; return }
+        let o = (try? JSONEncoder().encode(options)).map { ["options": $0 as NSData] }
+        do { try manager?.connection.startVPNTunnel(options: o) } catch { problem = "failed" }
     }
 
     private func stop() async {
-        // While on-demand is set, iOS would bring the tunnel straight back up.
-        try? await configure(onDemand: false)
+        phase = .stopping
+        busy = true
+        defer { busy = false; update() }
+        manager = (try? await current()) ?? manager
+        // Anything on-demand left over would bring the tunnel straight back up.
+        if manager?.isOnDemandEnabled == true {
+            do { try await configure() } catch { try? await configure() }
+        }
         manager?.connection.stopVPNTunnel()
     }
 
-    /// On-demand is how iOS starts a tunnel by itself after a restart.
-    private func configure(onDemand: Bool) async throws {
-        let m = manager ?? NETunnelProviderManager()
+    /// The one configuration, read again each time: a copy that Settings or iOS has changed
+    /// since cannot be saved. A second one, from a tap before the first was loaded, could
+    /// keep running unseen.
+    private func current() async throws -> NETunnelProviderManager? {
+        let all = try await NETunnelProviderManager.loadAllFromPreferences()
+        let running = all.first { ![.invalid, .disconnected].contains($0.connection.status) }
+        let keep = running ?? all.first { $0.isEnabled } ?? all.first
+        for m in all where m !== keep { try? await m.removeFromPreferences() }
+        return keep
+    }
+
+    /// Never on-demand: only the button turns protection on, so off stays off.
+    private func configure() async throws {
+        let m = try await current() ?? NETunnelProviderManager()
         let p = NETunnelProviderProtocol()
         p.providerBundleIdentifier = Bundle.main.object(forInfoDictionaryKey: "HDPITunnelBundleID") as? String
         p.serverAddress = "HenkerDPI"
         m.protocolConfiguration = p
         m.localizedDescription = "HenkerDPI Lite"
         m.isEnabled = true
-        m.onDemandRules = [NEOnDemandRuleConnect()]
-        m.isOnDemandEnabled = onDemand
+        m.onDemandRules = nil
+        m.isOnDemandEnabled = false
         try await m.saveToPreferences()
         try await m.loadFromPreferences()              // without it the first start fails
         manager = m
     }
 
+    /// "Off" is shown only once iOS says the tunnel is down.
     private func update() {
+        if busy { return }
         switch manager?.connection.status {
         case .connected, .reasserting: phase = .on
         case .connecting: phase = .starting
+        case .disconnecting: phase = .stopping
         default: phase = .off
         }
+        if phase != .on { measuring = false; technique = "" }
     }
 
     func refresh() async {
+        update()                                       // a change while the app slept is not announced
+        await tell(Data([1]))
+    }
+
+    /// Settings changed. While off there is nobody to tell: the next start brings them along.
+    func apply(_ options: Options) {
+        guard let d = try? JSONEncoder().encode(options) else { return }
+        Task { await tell(Data([2]) + d) }
+    }
+
+    func measureAgain() {
+        measuring = true
+        Task { await tell(Data([3])) }
+    }
+
+    private func tell(_ message: Data) async {
         guard phase == .on, let s = manager?.connection as? NETunnelProviderSession else { return }
         let reply: Data? = await withCheckedContinuation { done in
-            do { try s.sendProviderMessage(Data([1])) { done.resume(returning: $0) } } catch { done.resume(returning: nil) }
+            do { try s.sendProviderMessage(message) { done.resume(returning: $0) } } catch { done.resume(returning: nil) }
         }
-        if let reply, let n = Int(String(decoding: reply, as: UTF8.self)) { bypassed = n }
+        let f = String(decoding: reply ?? Data(), as: UTF8.self).split(separator: " ", omittingEmptySubsequences: false)
+        guard f.count == 3, phase == .on else { return }
+        bypassed = Int(f[0]) ?? 0
+        technique = String(f[1])
+        measuring = f[2] == "1"
     }
 }

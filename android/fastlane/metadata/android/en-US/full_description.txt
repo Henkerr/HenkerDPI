@@ -7,6 +7,8 @@ HOW IT WORKS
 • It measures which method works on your line and remembers it for that network.
 • It covers every app on the phone, browsers included.
 • Site names are looked up over encrypted DNS.
+• If you prefer, choose the method, the DNS service, the sites and the theme yourself in Settings.
+• An app that refuses to run beside a VPN can be kept outside.
 
 WHY IT ASKS FOR VPN PERMISSION
 Android lets an app handle the connections of other apps only through VpnService. That is why it asks for VPN permission the first time, and why a key icon appears in the status bar. This "VPN" starts and ends inside your phone. Your traffic does not pass through a server of ours. It goes straight to the site.

@@ -7,6 +7,8 @@ plugins {
 val appVersion: String = Regex("""(?m)^APP_VERSION = "([^"]+)"""")
     .find(rootDir.resolve("../config.py").readText())!!.groupValues[1]
 val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
+// Raise for every APK handed out under the same version, 0 to 9.
+val build = 2
 
 android {
     namespace = "com.henkerr.henkerdpi.lite"
@@ -17,8 +19,10 @@ android {
         minSdk = 26
         targetSdk = 35
         versionName = appVersion
-        versionCode = major * 10000 + minor * 100 + patch
+        versionCode = (major * 10000 + minor * 100 + patch) * 10 + build
     }
+
+    sourceSets["main"].assets.srcDir("../../mobile")          // the site groups, shared with the iPhone
 
     // An update installs only over a build signed with the same key, so releases
     // need one fixed key. Without these variables the build falls back to the

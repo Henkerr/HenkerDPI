@@ -23,6 +23,7 @@ import android.os.SystemClock
 import android.telephony.TelephonyManager
 import android.util.Log
 import java.net.Inet4Address
+import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
 
 /** Owns the tunnel. "VPN" is only Android's name for it: traffic goes straight to its server. */
@@ -30,11 +31,12 @@ class BypassService : VpnService() {
     private var tunnel: ParcelFileDescriptor? = null
     private var engine: Engine? = null
     private var tuning: Thread? = null
-    @Volatile private var technique = Desync.TECHNIQUES.first()
+    @Volatile private var options = Options()
     @Volatile private var link: LinkProperties? = null
     @Volatile private var generation = 0
     @Volatile private var network: Network? = null
-    private val dns = Dns({ link?.dnsServers ?: emptyList() }, { network?.openConnection(it) ?: it.openConnection() })
+    private val dns = Dns({ link?.dnsServers ?: emptyList() }, { network?.openConnection(it) ?: it.openConnection() },
+        { network?.socketFactory?.createSocket() ?: Socket() })
 
     private val watcher = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(n: Network, properties: LinkProperties) {
@@ -57,6 +59,16 @@ class BypassService : VpnService() {
             shutDown()
             return START_NOT_STICKY
         }
+        // Only while on: neither of these may turn protection on.
+        if (intent?.action == ACTION_APPLY || intent?.action == ACTION_MEASURE) {
+            if (tunnel == null) stopSelf(startId)
+            else if (intent.action == ACTION_APPLY) applyOptions()
+            else {
+                getSharedPreferences("techniques", Context.MODE_PRIVATE).edit().clear().apply()
+                retune()
+            }
+            return START_STICKY
+        }
         // Also reached with no intent (restarted by Android) and from "Always-on VPN".
         val notice = notification()
         if (Build.VERSION.SDK_INT >= 34)
@@ -72,6 +84,41 @@ class BypassService : VpnService() {
 
     private fun open(): Boolean {
         if (prepare(this) != null) return false
+        options = Options.load(this)
+        dns.prefer(options.resolver)
+        options.technique?.let { technique = it }
+        if (!connect()) return false
+        bypassed.set(0)
+        watchNetwork()
+        startedAt = SystemClock.elapsedRealtime()
+        failed = false
+        running = true
+        return true
+    }
+
+    /** Settings changed while on: they count from the next connection. */
+    private fun applyOptions() {
+        val old = options
+        options = Options.load(this)
+        dns.prefer(options.resolver)
+        if (options.technique != old.technique) retune()
+        // Which apps stay outside is fixed when the tunnel is made, so make a new one.
+        if (options.excluded != old.excluded && !connect()) {
+            failed = true
+            shutDown()
+        }
+    }
+
+    private fun retune() {
+        val n = network ?: return
+        tune(n, link ?: return)
+    }
+
+    /** Opens the tunnel, in place of the one before if there is one. */
+    private fun connect(): Boolean {
+        engine?.stop()
+        engine = null
+        val old = tunnel
         val t = try {
             Builder().apply {
                 setSession(getString(R.string.app_name))
@@ -83,6 +130,11 @@ class BypassService : VpnService() {
                 }
                 // Our own sockets must leave the phone, not come back into the tunnel.
                 addDisallowedApplication(packageName)
+                for (app in options.excluded) try {
+                    addDisallowedApplication(app)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    // removed since it was chosen
+                }
                 setBlocking(false)
                 if (Build.VERSION.SDK_INT >= 29) setMetered(false)
                 setConfigureIntent(openApp())
@@ -92,12 +144,8 @@ class BypassService : VpnService() {
             null
         } ?: return false
         tunnel = t
-        bypassed.set(0)
-        engine = Engine(t.fileDescriptor, dns, { technique }, { bypassed.incrementAndGet() }).also { it.start() }
-        watchNetwork()
-        startedAt = SystemClock.elapsedRealtime()
-        failed = false
-        running = true
+        old?.close()
+        engine = Engine(t.fileDescriptor, dns, { technique }, { options.sites }, { bypassed.incrementAndGet() }).also { it.start() }
         return true
     }
 
@@ -116,9 +164,14 @@ class BypassService : VpnService() {
         }
     }
 
-    /** Use what this network is known to need, else measure it while traffic already flows. */
+    /**
+     * Use what was chosen or what this network is known to need, else measure it while
+     * traffic already flows.
+     */
     private fun tune(n: Network, properties: LinkProperties) {
         val mine = ++generation
+        measuring = false
+        options.technique?.let { technique = it; return }
         val cache = getSharedPreferences("techniques", Context.MODE_PRIVATE)
         val id = signature(n, properties)
         cache.getString(id, null)?.takeIf { it in Desync.TECHNIQUES }?.let {
@@ -127,10 +180,12 @@ class BypassService : VpnService() {
             return
         }
         technique = Desync.TECHNIQUES.first()
+        measuring = true
         tuning = Thread({
             val (best, sure) = Tuner(dns) { mine != generation }.choose()
             if (mine != generation) return@Thread
             technique = best
+            measuring = false
             Log.i(TAG, "technique $best (measured, sure=$sure)")
             if (sure) cache.edit().putString(id, best).apply()
         }, "tuner").also { it.start() }
@@ -155,13 +210,12 @@ class BypassService : VpnService() {
     }
 
     private fun shutDown() {
+        if (running) getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(watcher)
         running = false
         generation++
-        if (engine != null) {
-            getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(watcher)
-            engine?.stop()
-            engine = null
-        }
+        measuring = false
+        engine?.stop()
+        engine = null
         tunnel?.close()
         tunnel = null
         network = null
@@ -191,10 +245,14 @@ class BypassService : VpnService() {
         private const val TAG = "HenkerDPI"
         private const val CHANNEL = "status"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_APPLY = "apply"
+        private const val ACTION_MEASURE = "measure"
 
         @Volatile var running = false; private set
         @Volatile var failed = false
         @Volatile var startedAt = 0L; private set
+        @Volatile var technique = Desync.TECHNIQUES.first(); private set
+        @Volatile var measuring = false; private set
         val bypassed = AtomicInteger()
 
         fun start(c: Context) {
@@ -202,8 +260,20 @@ class BypassService : VpnService() {
             c.startForegroundService(Intent(c, BypassService::class.java))
         }
 
-        fun stop(c: Context) {
-            c.startService(Intent(c, BypassService::class.java).setAction(ACTION_STOP))
+        fun stop(c: Context) = tell(c, ACTION_STOP)
+
+        /** Settings changed. While off there is nobody to tell: the next start reads them. */
+        fun apply(c: Context) { if (running) tell(c, ACTION_APPLY) }
+
+        /** Forget what was measured, on every network, and measure this one again. */
+        fun measure(c: Context) {
+            if (!running) return
+            measuring = true
+            tell(c, ACTION_MEASURE)
+        }
+
+        private fun tell(c: Context, action: String) {
+            c.startService(Intent(c, BypassService::class.java).setAction(action))
         }
     }
 }

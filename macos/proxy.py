@@ -119,6 +119,8 @@ class DesyncProxy:
         self._thread = None
         self._stop = threading.Event()
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._open = set()                # both ends of every live connection
+        self._open_lock = threading.Lock()
         self._fallback = {}
         self._fallback_lock = threading.Lock()
         self.port = None
@@ -146,6 +148,24 @@ class DesyncProxy:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
+        # Off means off. The line only judges the handshake, so a connection
+        # that got through while we were on would keep a blocked site working
+        # for as long as the app holds it open.
+        with self._open_lock:
+            live = list(self._open)
+        for sock in live:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)      # wakes the thread that owns it
+            except OSError:
+                pass
+
+    def _track(self, sock) -> bool:
+        """Put a connection where stop() finds it. False: already stopped."""
+        with self._open_lock:
+            if self._stop.is_set():
+                return False
+            self._open.add(sock)
+            return True
 
     def _accept_loop(self):
         while not self._stop.is_set():
@@ -163,6 +183,8 @@ class DesyncProxy:
     def _serve(self, client):
         upstream = None
         try:
+            if not self._track(client):
+                return
             client.settimeout(IDLE_TIMEOUT)
             first = client.recv(1, socket.MSG_PEEK)
             if not first:
@@ -176,6 +198,8 @@ class DesyncProxy:
         except Exception as e:
             self._log("[!] proxy: %s" % e)
         finally:
+            with self._open_lock:
+                self._open -= {client, upstream}
             _close(client)
             _close(upstream)
             self._slots.release()
@@ -444,6 +468,8 @@ class DesyncProxy:
         self.stats[key] += 1
 
     def _splice(self, client, upstream):
+        if not self._track(upstream):
+            return
         client.settimeout(None)
         upstream.settimeout(None)
         up = threading.Thread(target=_pipe, args=(client, upstream), daemon=True)

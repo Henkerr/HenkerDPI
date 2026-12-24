@@ -1,24 +1,38 @@
 package com.henkerr.henkerdpi.lite
 
+import java.io.DataInputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.net.URLConnection
 import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
- * Answers DNS over HTTPS; [systemServers] are the network's own, for local names.
- * [connect] opens the connection on the current network: a kept-alive one from the
- * network before it would only time out.
+ * Answers DNS over HTTPS or TLS; [systemServers] are the network's own, for local names.
+ * [connect] and [socket] open the connection on the current network: a kept-alive one
+ * from the network before it would only time out.
  */
 class Dns(
     private val systemServers: () -> List<InetAddress>,
     private val connect: (URL) -> URLConnection = URL::openConnection,
+    private val socket: () -> Socket = ::Socket,
 ) {
     private class Cached(val answer: ByteArray, val records: List<Int>, val at: Long, val ttl: Int)
 
     private val cache = HashMap<Pair<String, Int>, Cached>()
+
+    /** The chosen one goes first; the others still step in when it does not answer. */
+    @Volatile internal var order = Options.RESOLVERS; private set
+
+    fun prefer(server: String?) {
+        val new = Options.RESOLVERS.sortedBy { it != server }
+        if (new != order) { order = new; forget() }
+    }
 
     /** Raw DNS query in, raw answer out. Null when nothing could answer. */
     fun answer(query: ByteArray): ByteArray? {
@@ -29,7 +43,7 @@ class Dns(
         if (isLocal(name)) return system(query)
         // Every request saved is a radio that stays asleep and a page that opens sooner.
         cached(query, name to type)?.let { return it }
-        return doh(query)?.also { store(it, name to type) } ?: system(query)
+        return encrypted(query)?.also { store(it, name to type) } ?: system(query)
     }
 
     /** Answers can differ between networks, so a new one starts empty. */
@@ -60,25 +74,42 @@ class Dns(
 
     fun resolve(host: String): List<InetAddress> = answer(query(host))?.let(::addresses) ?: emptyList()
 
-    private fun doh(query: ByteArray): ByteArray? {
-        for (server in SERVERS) try {
-            val c = connect(URL("https://$server/dns-query")) as HttpsURLConnection
-            c.connectTimeout = 2500; c.readTimeout = 3500
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/dns-message")
-            c.setRequestProperty("Accept", "application/dns-message")
-            c.outputStream.use { it.write(query) }
-            if (c.responseCode == 200) {
-                val body = c.inputStream.use { it.readBytes() }
-                if (body.size >= 12) {
-                    query.copyInto(body, 0, 0, 2)
-                    return body
-                }
-            } else c.errorStream?.close()
+    private fun encrypted(query: ByteArray): ByteArray? {
+        for (server in order) try {
+            val body = if (server == QUAD9) overTls(server, query) else overHttps(server, query)
+            if (body != null && body.size >= 12) {
+                query.copyInto(body, 0, 0, 2)
+                return body
+            }
         } catch (_: Exception) {
             // this resolver is blocked or down: ask the next one
         }
         return null
+    }
+
+    private fun overHttps(server: String, query: ByteArray): ByteArray? {
+        val c = connect(URL("https://$server/dns-query")) as HttpsURLConnection
+        c.connectTimeout = 2500; c.readTimeout = 3500
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/dns-message")
+        c.setRequestProperty("Accept", "application/dns-message")
+        c.outputStream.use { it.write(query) }
+        if (c.responseCode == 200) return c.inputStream.use { it.readBytes() }
+        c.errorStream?.close()
+        return null
+    }
+
+    /** Quad9 answers HTTP/1.1, all that HttpsURLConnection speaks, with "505". This it does take. */
+    private fun overTls(server: String, query: ByteArray): ByteArray = socket().use { plain ->
+        plain.connect(InetSocketAddress(server, 853), 2500)
+        plain.soTimeout = 3500
+        ((SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(plain, server, 853, true) as SSLSocket).use { s ->
+            // Without this any valid certificate would do, not only the one for this address.
+            s.sslParameters = s.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+            s.outputStream.write(byteArrayOf((query.size shr 8).toByte(), query.size.toByte()) + query)
+            val answer = DataInputStream(s.inputStream)
+            ByteArray(answer.readUnsignedShort()).also(answer::readFully)
+        }
     }
 
     private fun system(query: ByteArray): ByteArray? {
@@ -97,11 +128,10 @@ class Dns(
     }
 
     companion object {
-        // By address: a line that forges DNS cannot be trusted to find them by name.
-        val SERVERS = listOf("1.1.1.1", "8.8.8.8", "9.9.9.9")
         private const val A = 1
         private const val AAAA = 28
         private const val HTTPS = 65
+        private const val QUAD9 = "9.9.9.9"
 
         fun isLocal(name: String) = '.' !in name ||
             listOf(".local", ".lan", ".home", ".internal", ".home.arpa").any(name::endsWith)

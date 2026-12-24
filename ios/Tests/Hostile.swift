@@ -78,6 +78,9 @@ private final class Server: @unchecked Sendable {
     enum Line { case open, resetsName, dropsName }
     enum Taste { case any, alert, eof, reset }         // what it does to a reshaped ClientHello
     var line = Line.open, taste = Taste.any
+    var hold = false                                   // keep the connection until the other side ends it
+    private var _cut = false
+    var cut: Bool { lock.withLock { _cut } }
     private(set) var port = 0
     private var fd: Int32 = -1
     private let lock = NSLock()
@@ -124,7 +127,7 @@ private final class Server: @unchecked Sendable {
             }
         }
         send(c, [0x16, 3, 3, 0, 1, 2], 6, 0)
-        usleep(200_000)
+        if hold { _ = recv(c, &buf, 1, 0); lock.withLock { _cut = true } } else { usleep(200_000) }
         close(c)
     }
 }
@@ -146,6 +149,9 @@ private final class App: @unchecked Sendable {
             if !arrived.wait(until: end) { return nil }
         }
     }
+
+    /// Whether the app was told that its latest connection is over.
+    func wasCut() -> Bool { wait(nextPort, 2) { $0[33] & 0x04 != 0 } != nil }
 
     /// The first bytes the app gets back; empty when the connection was reset or closed.
     func ask(_ port: Int, _ bytes: Bytes) -> Bytes {
@@ -194,6 +200,21 @@ func serversThatRefuse() {
     app.engine.technique = "tlsrec"
     server.line = .dropsName; server.taste = .any
     open("blocked by silence", tries: 2)
+    // A site that was not chosen goes out as the app wrote it, and stays blocked.
+    app.engine.networkChanged(); usleep(50_000)
+    server.line = .resetsName
+    app.engine.sites = ["other.example"]; server.reset()
+    precondition(app.ask(server.port, h).isEmpty && server.seen.count == 1 && server.seen[0].bytes == h, "touched a site not chosen")
+    app.engine.sites = ["example"]
+    open("chosen", tries: 2)
+    app.engine.sites = nil
+    // Off means off: a connection opened while on must not outlive it.
+    server.line = .open; server.hold = true
+    open("still open", tries: 1)
+    precondition(!server.cut)
     app.engine.stop()
-    print("servers that refuse ok")
+    precondition(app.wasCut(), "the app was not told")
+    usleep(100_000)
+    precondition(server.cut, "the site is still connected")
+    print("servers that refuse ok, off cuts what was open")
 }

@@ -344,6 +344,52 @@ def run(log=print, lite=False) -> int:
             px.stop()
     check("listener is local and survives noise", listener)
 
+    # 9b. Off means off: what was opened while on must not outlive it, and the
+    #     cut must not wait for the password prompt behind the restore.
+    def off_cuts():
+        import socket
+        import threading
+        from config import MODE_ALL
+        from macos.engine import BypassEngine
+        from macos.proxy import DesyncProxy
+        resolver = type("R", (), {"resolve_all": lambda self, h, d=None: ["127.0.0.1"]})()
+        with socket.create_server(("127.0.0.1", 0)) as far:
+            far.settimeout(5)
+            px = DesyncProxy(resolver, settings_snapshot=lambda: (MODE_ALL, set()),
+                             log=lambda m: None)
+            px.start()
+            app = socket.create_connection(("127.0.0.1", px.port), 5)
+            app.sendall(b"CONNECT 127.0.0.1:%d HTTP/1.1\r\n\r\n" % far.getsockname()[1])
+            app.recv(99)
+            app.sendall(b"hello")
+            site = far.accept()[0]
+            site.settimeout(5)
+            site.sendall(site.recv(9))
+            if app.recv(9) != b"hello":
+                raise AssertionError("the connection never worked")
+
+            def ended(sock):
+                try:
+                    return sock.recv(9) == b""
+                except ConnectionError:
+                    return True
+            at_prompt = []
+            engine = BypassEngine(log_callback=lambda m: None)
+            engine._proxy = px
+            engine._sysproxy = type("S", (), {"revert": lambda self: at_prompt.append(
+                (ended(app), ended(site))) or True})()
+            engine._cleanup()
+            if at_prompt != [(True, True)]:
+                raise AssertionError("still open at the password prompt: %r" % at_prompt)
+            app.close()
+            site.close()
+        for th in threading.enumerate():
+            if getattr(th, "_target", None) == px._serve:
+                th.join(3)
+        if px._open:
+            raise AssertionError("%d sockets left behind" % len(px._open))
+    check("off cuts open connections", off_cuts)
+
     # 10. Text that reaches a root shell or the PAC must stay text.
     def quoting():
         import shlex

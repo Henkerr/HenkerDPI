@@ -144,6 +144,20 @@ class CoreTest {
         dns.forget(); assertNull(dns.cached(q, key, 0))
     }
 
+    @Test fun options() {
+        assertEquals(Desync.TECHNIQUES - "none", Options.TECHNIQUES)
+        val some = setOf("discord.com", "bbc.co.uk")
+        for (h in listOf("discord.com", "GATEWAY.discord.com", "www.bbc.co.uk")) assertTrue(h, Options.covers(some, h))
+        for (h in listOf("notdiscord.com", "com", "co.uk", "", "discord.com.evil.example", null)) assertFalse("$h", Options.covers(some, h))
+        assertTrue(Options.covers(null, null)); assertFalse(Options.covers(emptySet(), "discord.com"))
+        assertEquals(listOf("roblox.com", "wattpad.com", "a.b"),
+            Options.names(" https://www.Roblox.com/home?x=1, wattpad.com;\nroblox.com  a.b:443 localhost . "))
+        val dns = Dns({ emptyList() })
+        dns.prefer("9.9.9.9"); assertEquals(listOf("9.9.9.9", "1.1.1.1", "8.8.8.8"), dns.order)
+        dns.prefer(null); assertEquals(Options.RESOLVERS, dns.order)
+        dns.prefer("6.6.6.6"); assertEquals(Options.RESOLVERS, dns.order)          // never one we do not know
+    }
+
     @Test fun fifo() {
         val f = Fifo(); var next = 0; var read = 0
         val r = java.util.Random(1)

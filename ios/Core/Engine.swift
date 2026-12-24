@@ -33,7 +33,7 @@ final class Engine: @unchecked Sendable {
     private let lock = NSLock()
     private var inbox: [Bytes] = [], answers: [Bytes] = []
     private var running = true, resetAll = false, pendingDns = 0
-    private var _technique = Desync.techniques[0], _bypassed = 0
+    private var _technique = Desync.techniques[0], _bypassed = 0, _sites: Set<String>?
     private var wake: [Int32] = [0, 0]
     private let finished = DispatchSemaphore(value: 0)
 
@@ -49,6 +49,11 @@ final class Engine: @unchecked Sendable {
         set { lock.withLock { _technique = newValue } }
     }
     var bypassed: Int { lock.withLock { _bypassed } }
+    /// The only sites to reshape; nil means all of them.
+    var sites: Set<String>? {
+        get { lock.withLock { _sites } }
+        set { lock.withLock { _sites = newValue } }
+    }
 
     /// `output` receives finished packets, always from the engine's own thread.
     init(dns: Dns, isLocal: @escaping (UInt32) -> Bool = Routes.isLocal, output: @escaping ([Bytes]) -> Void) {
@@ -167,7 +172,8 @@ final class Engine: @unchecked Sendable {
         default:
             guard let u = udp[sport] ?? openUdp(src, sport), let (_, addr) = Sockets.address(dst, dport) else { return }
             u.used = Sockets.now()
-            if technique != "none", !isLocal(dst), Desync.opensCall(p, h + 8, end - h - 8) {
+            if Desync.opensCall(p, h + 8, end - h - 8), technique != "none", !isLocal(dst),
+               Options.covers(sites, "discord.media") {     // a call names no site; Discord's are the ones cut
                 u.decoy(UInt64(dst) << 16 | UInt64(dport), addr)
             }
             p.withUnsafeBytes { b in
@@ -461,13 +467,15 @@ final class Engine: @unchecked Sendable {
             }
         }
 
-        private func releaseHello(_ technique: String) {
+        private func releaseHello(_ wanted: String) {
             guard let first = hello else { return }
             hello = nil
             if first.isEmpty { return }
+            let name = Desync.sni(first)
+            let technique = Options.covers(e.sites, name) ? wanted : "none"
             attempt = technique
             if technique != "none", Desync.recordLength(first) > 0 {
-                host = Desync.sni(first) ?? String(key.dst)
+                host = name ?? String(key.dst)
                 if e.blockedHosts.contains(host) { other = "none" } else { attempt = "none"; other = technique }
                 trial = first
                 helloSize = first.count

@@ -24,11 +24,11 @@
 <p>Telefonun bağlantıları uygulamanın içinden geçer. Uygulama her bağlantının ilk paketini, internet hattının kesmeyeceği biçimde böler ve doğrudan gideceği siteye gönderir. Bu işlem cihazında olur. Sitelerle arandaki şifreleme açılmaz, trafiğin kaydedilmez.</p>
 <h2>Cihazından çıkan sorgular</h2>
 <ul>
-<li>Site adları, adreslerini bulmak için şifreli olarak Cloudflare (<code>1.1.1.1</code>), Google (<code>8.8.8.8</code>) ya da Quad9 (<code>9.9.9.9</code>) DNS hizmetine sorulur. Bu hizmetler sorulan adı ve IP adresini görür; kendi gizlilik politikaları geçerlidir. Hiçbiri yanıt vermezse ve yerel ağ adlarında, bağlı olduğun ağın kendi DNS'i kullanılır.</li>
-<li>Yeni bir ağa bağlandığında, hangi yöntemin işe yaradığını ölçmek için <code>discord.com</code>, <code>gateway.discord.gg</code>, <code>x.com</code>, <code>www.instagram.com</code>, <code>www.google.com</code> ve <code>www.cloudflare.com</code> adreslerine kısa deneme bağlantıları açılır. Sayfa yüklenmez, sana ait bir bilgi gönderilmez.</li>
+<li>Site adları, adreslerini bulmak için şifreli olarak Cloudflare (<code>1.1.1.1</code>), Google (<code>8.8.8.8</code>) ya da Quad9 (<code>9.9.9.9</code>) DNS hizmetine sorulur. Bu hizmetler sorulan adı ve IP adresini görür; kendi gizlilik politikaları geçerlidir. Önce Ayarlar'da seçili olana sorulur; sen değiştirmedikçe bu Cloudflare'dır. Hiçbiri yanıt vermezse ve yerel ağ adlarında, bağlı olduğun ağın kendi DNS'i kullanılır.</li>
+<li>Yöntem otomatikken yeni bir ağa bağlandığında ya da hattı yeniden ölçtüğünde, hangi yöntemin işe yaradığını ölçmek için <code>discord.com</code>, <code>gateway.discord.gg</code>, <code>x.com</code>, <code>www.instagram.com</code>, <code>www.google.com</code> ve <code>www.cloudflare.com</code> adreslerine kısa deneme bağlantıları açılır. Sayfa yüklenmez, sana ait bir bilgi gönderilmez.</li>
 </ul>
 <h2>Cihazında saklananlar</h2>
-<p>Açılışta başlatma tercihin ve her ağ için işe yarayan yöntem. Ağı tanımak için operatör kodu ya da yerel ağın adresleri kullanılır. Bunlar cihazından çıkmaz ve uygulamayı kaldırınca silinir.</p>
+<p>Ayarların ve her ağ için işe yarayan yöntem. Eklediğin siteler ve Android'de korumanın dışında bıraktığın uygulamalar da ayarların içindedir. Ağı tanımak için operatör kodu ya da yerel ağın adresleri kullanılır. Android'de dışarıda kalacakları seçebilmen için telefonundaki uygulamalar ekranda listelenir. Bunların hiçbiri cihazından çıkmaz. Uygulamayı kaldırınca silinir.</p>
 <h2>Soru</h2>
 <p><a href="https://github.com/Henkerr/HenkerDPI/issues">GitHub'da sorabilirsin</a>. Kaynak kodu da <a href="https://github.com/Henkerr/HenkerDPI">orada açıktır</a>.</p>
 </section>
@@ -40,11 +40,11 @@
 <p>The connections of your device pass through the app. It splits the first packet of a connection so that the line does not cut it, and sends it straight to its site. This happens on your device. The encryption between you and the site is not opened, and your traffic is not recorded.</p>
 <h2>Requests that leave your device</h2>
 <ul>
-<li>To find their addresses, site names are sent encrypted to the DNS service of Cloudflare (<code>1.1.1.1</code>), Google (<code>8.8.8.8</code>) or Quad9 (<code>9.9.9.9</code>). These services see the name asked for and your IP address, and their own privacy policies apply. If none of them answers, and for names on your local network, the DNS of the network you are on is used.</li>
-<li>On a new network, the app opens short test connections to <code>discord.com</code>, <code>gateway.discord.gg</code>, <code>x.com</code>, <code>www.instagram.com</code>, <code>www.google.com</code> and <code>www.cloudflare.com</code> to measure which method works. No page is loaded and nothing about you is sent.</li>
+<li>To find their addresses, site names are sent encrypted to the DNS service of Cloudflare (<code>1.1.1.1</code>), Google (<code>8.8.8.8</code>) or Quad9 (<code>9.9.9.9</code>). These services see the name asked for and your IP address, and their own privacy policies apply. The one chosen in Settings is asked first; unless you change it, that is Cloudflare. If none of them answers, and for names on your local network, the DNS of the network you are on is used.</li>
+<li>While the method is automatic, on a new network or when you measure the line again, the app opens short test connections to <code>discord.com</code>, <code>gateway.discord.gg</code>, <code>x.com</code>, <code>www.instagram.com</code>, <code>www.google.com</code> and <code>www.cloudflare.com</code> to measure which method works. No page is loaded and nothing about you is sent.</li>
 </ul>
 <h2>What stays on your device</h2>
-<p>Your start-automatically choice, and the method that works on each network. A network is recognised by its operator code or its local addresses. None of this leaves the device, and it is deleted with the app.</p>
+<p>Your settings, and the method that works on each network. The settings include the sites you add and, on Android, the apps you keep outside. A network is recognised by its operator code or its local addresses. On Android, the apps on your phone are listed on screen so that you can choose which ones stay outside. None of this leaves the device, and it is deleted with the app.</p>
 <h2>Questions</h2>
 <p><a href="https://github.com/Henkerr/HenkerDPI/issues">Ask on GitHub</a>. The source code is <a href="https://github.com/Henkerr/HenkerDPI">open there too</a>.</p>
 </section>
