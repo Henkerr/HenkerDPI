@@ -1,0 +1,9 @@
+No account or sign-in is needed. Tap the round button, allow the VPN configuration, and the app is on. Tap again to turn it off.
+
+What the app does: it uses NEPacketTunnelProvider as a local, on-device tunnel. There is no VPN server. Each connection leaves the device for its real destination. When a network cuts a TLS handshake because of the site name in it, the app opens the connection again and sends the same handshake divided differently: in smaller TLS records or TCP segments, on some networks out of order or with one urgent byte. QUIC (UDP 443) is refused so that apps fall back to TCP. TLS stays between the app and the site: nothing is decrypted, and certificate checks are left to the system.
+
+What to expect during review: on a network that does not interfere with TLS handshakes, every site opens on the first try and the connection counter stays at 0. That is the correct behaviour.
+
+Data: the developer receives nothing. DNS questions go over HTTPS to 1.1.1.1, 8.8.8.8 or 9.9.9.9. When a new network is measured, the app opens short test connections to discord.com, gateway.discord.gg, x.com, www.instagram.com, www.google.com and www.cloudflare.com. No page is loaded and no user data is sent.
+
+Source code: https://github.com/Henkerr/HenkerDPI

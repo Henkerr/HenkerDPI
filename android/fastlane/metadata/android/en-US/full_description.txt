@@ -1,0 +1,26 @@
+Some internet providers read the first packet you send to a site and cut the connection right there. The page never opens and the app stays on its loading screen. HenkerDPI Lite splits that first packet into pieces the line does not recognise, so the connection goes through.
+
+Tap the button once. The app does the rest.
+
+HOW IT WORKS
+• Every site is first tried as it is. The app steps in only when the line cuts the connection.
+• It measures which method works on your line and remembers it for that network.
+• It covers every app on the phone, browsers included.
+• Site names are looked up over encrypted DNS.
+
+WHY IT ASKS FOR VPN PERMISSION
+Android lets an app handle the connections of other apps only through VpnService. That is why it asks for VPN permission the first time, and why a key icon appears in the status bar. This "VPN" starts and ends inside your phone. Your traffic does not pass through a server of ours. It goes straight to the site.
+
+WHAT IT DOES NOT DO
+• It does not hide your IP address or change your location.
+• It adds no encryption of its own. The HTTPS encryption of each site stays as it is, and nothing is decrypted.
+• Results differ from line to line. It cannot open a site that is blocked by IP address.
+• It cannot run together with another VPN. Android allows one at a time.
+
+PRIVACY
+No account, no ads, no tracking. The sites you visit are not recorded. To find their addresses, site names are sent to the DNS service of Cloudflare, Google or Quad9. If none of them answers, your network's own DNS is used.
+
+The source code is open for anyone to read:
+https://github.com/Henkerr/HenkerDPI
+
+You are responsible for following the laws of the country you are in.

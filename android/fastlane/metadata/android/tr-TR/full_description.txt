@@ -1,0 +1,26 @@
+Bazı internet sağlayıcıları, bir siteye bağlanırken gönderilen ilk paketi okur ve bağlantıyı orada keser. Sayfa açılmaz, uygulama yükleniyor ekranında kalır. HenkerDPI Lite bu ilk paketi, hattın tanıyamayacağı parçalara böler. Bağlantı da kesilmeden kurulur.
+
+Düğmeye bir kez dokunursun, gerisini uygulama yapar.
+
+NASIL ÇALIŞIR
+• Her site önce olduğu gibi denenir. Uygulama yalnızca hat bağlantıyı keserse devreye girer.
+• Hangi yöntemin işe yaradığını hattında kendisi ölçer ve o ağ için hatırlar.
+• Tarayıcı dahil, telefondaki bütün uygulamalar için çalışır.
+• Site adları şifreli DNS ile sorulur.
+
+NEDEN VPN İZNİ İSTİYOR
+Android, bütün uygulamaların bağlantısını düzenleme iznini yalnızca VpnService ile verir. Bu yüzden ilk açılışta VPN izni sorulur ve durum çubuğunda anahtar simgesi çıkar. Buradaki "VPN" telefonunun içinde başlar ve orada biter. Trafiğin bize ait bir sunucudan geçmez, doğrudan gideceği siteye gider.
+
+NE YAPMAZ
+• IP adresini gizlemez, konumunu değiştirmez.
+• Trafiğini ayrıca şifrelemez. Sitelerin kendi HTTPS şifrelemesi olduğu gibi kalır, içerik açılmaz.
+• Her hatta aynı sonucu vermez. IP adresinden engellenen bir siteyi açamaz.
+• Başka bir VPN ile aynı anda çalışmaz. Android tek VPN'e izin verir.
+
+GİZLİLİK
+Hesap yok, reklam yok, takip yok. Hangi sitelere girdiğin kaydedilmez. Site adları, adreslerini bulmak için Cloudflare, Google ya da Quad9'un DNS hizmetine sorulur. Hiçbiri yanıt vermezse ağının kendi DNS'i kullanılır.
+
+Kaynak kodu açıktır, herkes inceleyebilir:
+https://github.com/Henkerr/HenkerDPI
+
+Uygulamayı kullanırken bulunduğun ülkenin yasalarına uymak senin sorumluluğundadır.

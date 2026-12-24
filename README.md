@@ -26,11 +26,13 @@
 | **macOS** · Apple Silicon | `HenkerDPI-macOS-arm64.dmg` | macOS 11+ |
 | **macOS** · Intel | `HenkerDPI-macOS-x86_64.dmg` | macOS 11+ |
 | **macOS** (Lite) | `HenkerDPI-Lite-macOS-arm64.dmg` / `-x86_64.dmg` | macOS 11+ |
+| **Android** (Lite, test version) | [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-1/HenkerDPI-Lite-android.apk) | Android 8.0+ |
 
 Every release publishes the SHA-256 of its assets. Installation steps for both are under
 [Installation](#installation).
 
-**Android and iPhone:** Lite also runs on phones, built from source for now; see [Android and iOS](#android-and-ios).
+**On a phone:** the Android APK is a test version with [its own release page](https://github.com/tariktunc/HenkerDPI/releases/tag/lite-3.1.0-1);
+see [how to install it](#android--install-the-apk). For iPhone, Lite is built from source for now; see [Android and iOS](#android-and-ios).
 
 A general-purpose DPI (Deep Packet Inspection) bypass tool for **Windows** and **macOS**. Access any blocked website freely without a VPN.
 
@@ -371,6 +373,22 @@ between the app and the site: nothing is decrypted, and a wrong certificate is s
   in front of it, so that the line does not recognise it.
 - **One VPN at a time.** Both systems allow a single VPN, so a real one and HenkerDPI cannot run
   together.
+
+### Android — Install the APK
+
+1. On the phone, open [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-1/HenkerDPI-Lite-android.apk).
+2. Android asks whether this browser may install apps. Allow it, then tap **Install**.
+3. Open HenkerDPI Lite, tap the round button and accept the VPN request.
+
+The app is not on Google Play, so Play Protect may ask about it once more. It does not update itself: a
+new version is installed over the old one the same way.
+
+The release page lists the SHA-256 of the file. The signing certificate of a genuine copy has this SHA-256
+(`apksigner verify --print-certs`):
+
+```text
+e8f7592daeaceaa4ea72d145b66d319ff801e226249888139a1c66a50650f7f6
+```
 
 ### Android — From Source
 

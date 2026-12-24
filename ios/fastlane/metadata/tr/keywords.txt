@@ -1,0 +1,1 @@
+dpi,dns,doh,şifreli dns,engel,erişim,site açma,bağlantı,internet,tünel,sansür

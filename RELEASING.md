@@ -54,4 +54,30 @@ build that will be published, and write the date and the device next to each in 
   installed copy can ever be updated, so keep a copy somewhere safe.
 - **iPhone:** raise `CURRENT_PROJECT_VERSION` in `ios/Config.xcconfig` for every upload. TestFlight
   first, the App Store after part 2.
+- **After an Android release:** README links to the APK by its full address; change it to the new one.
 - **All:** the version comes from `APP_VERSION` in `config.py`; publish the SHA-256 of each file.
+
+## 4. The stores
+
+The texts and images are ready in Turkish and English, in the layout fastlane reads:
+`android/fastlane/metadata/android` for Google Play, `ios/fastlane` for the App Store. The privacy
+policy both stores ask for is `docs/privacy.html`. The iPhone and iPad images come from the simulator,
+where the tunnel cannot run, so the time and the counter on them are sample values.
+
+Neither store would accept the app as it is. Rules read on 24 December 2026:
+
+- [ ] **App Store:** VPN apps are taken only from a developer account enrolled as an **organization**
+      ([guideline 5.4](https://developer.apple.com/app-store/review/guidelines/#vpn-apps)).
+- [ ] **App Store:** a screen before the first use has to say what data is used and why (same guideline).
+      The app has no such screen yet.
+- [ ] **App Store:** where a country asks for a VPN licence, it goes into the review notes. Check this for
+      every country before choosing it.
+- [ ] **Google Play:** new apps have to target Android 16 (`targetSdk = 36`); this one targets 35
+      ([target API level](https://support.google.com/googleplay/android-developer/answer/11926878)).
+- [ ] **Google Play:** upload an app bundle (`./gradlew bundleRelease`), not the APK.
+- [ ] **Google Play:** fill in the VpnService declaration, with a short video of the app in use
+      ([VpnService policy](https://support.google.com/googleplay/android-developer/answer/12564964)). The policy
+      asks for encryption up to the end of the tunnel and is written for VPNs with a server. Ours ends
+      inside the phone, so a refusal is possible.
+- [ ] **Google Play:** a personal account opened after 13 November 2023 needs a closed test with 12 people for
+      14 days first ([testing rules](https://support.google.com/googleplay/android-developer/answer/14151465)).
