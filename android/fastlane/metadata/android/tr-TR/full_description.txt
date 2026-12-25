@@ -8,6 +8,7 @@ NASIL ÇALIŞIR
 • Tarayıcı dahil, telefondaki bütün uygulamalar için çalışır.
 • Site adları şifreli DNS ile sorulur.
 • Yöntemi, DNS hizmetini, siteleri ve temayı istersen Ayarlar'dan kendin seçersin.
+• Kayıtlar ekranında hangi bağlantının engelinin aşıldığını, hangisinin doğrudan gittiğini canlı görürsün.
 • VPN açıkken çalışmayan bir uygulamayı korumanın dışında bırakabilirsin.
 
 NEDEN VPN İZNİ İSTİYOR
@@ -20,7 +21,7 @@ NE YAPMAZ
 • Başka bir VPN ile aynı anda çalışmaz. Android tek VPN'e izin verir.
 
 GİZLİLİK
-Hesap yok, reklam yok, takip yok. Hangi sitelere girdiğin kaydedilmez. Site adları, adreslerini bulmak için Cloudflare, Google ya da Quad9'un DNS hizmetine sorulur. Hiçbiri yanıt vermezse ağının kendi DNS'i kullanılır.
+Hesap yok, reklam yok, takip yok. Son bağlantıların listesi yalnızca cihazının belleğinde tutulur ve koruma kapanınca silinir. Site adları, adreslerini bulmak için Cloudflare, Google ya da Quad9'un DNS hizmetine sorulur. Hiçbiri yanıt vermezse ağının kendi DNS'i kullanılır.
 
 Kaynak kodu açıktır, herkes inceleyebilir:
 https://github.com/Henkerr/HenkerDPI

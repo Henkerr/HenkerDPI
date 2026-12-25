@@ -158,6 +158,18 @@ class CoreTest {
         dns.prefer("6.6.6.6"); assertEquals(Options.RESOLVERS, dns.order)          // never one we do not know
     }
 
+    @Test fun journal() {
+        Journal.clear()
+        Journal.add("a.example", Journal.PASS, 1); Journal.add("a.example", Journal.PASS, 2)
+        Journal.add("a.example", Journal.BYPASS, 3); Journal.add("a.example", Journal.PASS, 4)
+        assertEquals(listOf("pass 1 4", "bypass 1 3", "pass 2 2"), Journal.all().map { "${it.act} ${it.n} ${it.at}" })
+        repeat(1000) { Journal.add("$it.example", Journal.FAIL) }
+        assertEquals(300, Journal.all().size); assertEquals("999.example", Journal.all().first().host)
+        val seen = Journal.version
+        Journal.clear()
+        assertTrue(Journal.all().isEmpty() && Journal.version != seen)
+    }
+
     @Test fun fifo() {
         val f = Fifo(); var next = 0; var read = 0
         val r = java.util.Random(1)

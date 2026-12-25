@@ -19,7 +19,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -30,7 +29,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.NumberFormat
 
-/** The Lite page, natively: one button and one status line. The rest is in Settings. */
+/** The Lite page, natively: one button and one status line. The rest is behind the two icons. */
 class MainActivity : Themed() {
     private lateinit var power: PowerButton
     private lateinit var status: TextView
@@ -54,14 +53,8 @@ class MainActivity : Themed() {
             addView(centred(22f, R.color.text, true).apply {
                 text = SpannableString("HENKERDPI").apply { setSpan(ForegroundColorSpan(getColor(R.color.accent)), 6, 9, 0) }
             }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            addView(ImageButton(context).apply {
-                setImageResource(R.drawable.ic_settings)
-                setBackgroundResource(TypedValue().also {
-                    theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, it, true)
-                }.resourceId)
-                contentDescription = getString(R.string.settings)
-                setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
-            }, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END))
+            addView(icon(R.drawable.ic_log, R.string.log, LogActivity::class.java), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START))
+            addView(icon(R.drawable.ic_settings, R.string.settings, SettingsActivity::class.java), FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END))
         }, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)))
         root.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
         power = PowerButton(this).apply {
@@ -80,6 +73,13 @@ class MainActivity : Themed() {
             addView(chip(R.string.secure_dns), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(8) })
         }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         setContentView(root)
+    }
+
+    private fun icon(image: Int, name: Int, screen: Class<*>) = ImageButton(this).apply {
+        setImageResource(image)
+        background = ripple(true)
+        contentDescription = getString(name)
+        setOnClickListener { startActivity(Intent(this@MainActivity, screen)) }
     }
 
     private fun centred(size: Float, color: Int, bold: Boolean) = text(size, color, bold).apply { gravity = Gravity.CENTER }

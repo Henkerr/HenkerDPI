@@ -12,9 +12,11 @@ import sys, os, json, socket, threading, subprocess, time, ctypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 if sys.platform == "darwin":
-    from macos.engine import BypassEngine, is_admin
+    from macos.engine import (BypassEngine, is_admin, METHODS, chosen_method,
+                              choose_method)
 else:
-    from main import BypassEngine, is_admin
+    from main import (BypassEngine, is_admin, METHODS, chosen_method,
+                      choose_method)
 import config
 import updater
 try:
@@ -86,6 +88,7 @@ class Core:
         self._gen = 0                     # bumps on every start/stop; a stale run loop exits
         self._wake = threading.Event()
         self.settings = config.load_settings()
+        self.own_sites = config.load_custom_domains()
         self._update_info = None          # set by the tray update watcher
         self._update_status = None        # None | "downloading" | "failed" — shown in the window banner
         self._icon = None                 # tray icon, so an IPC apply_update can stop it
@@ -200,6 +203,13 @@ class Core:
             "dns_enabled": s.get("doh_enabled", True),
             "autostart": s.get("autostart", False),
             "autostart_engine": s.get("autostart_engine", False),
+            "look": s.get("look", "dark"),
+            "methods": METHODS,
+            "method": chosen_method(s),    # "" means automatic
+            "method_now": self.engine.method if up else "",
+            "measuring": up and self.engine.measuring,
+            "groups": s.get("enabled_categories", []),
+            "own_sites": self.own_sites,
             "theme": "lite" if config.IS_LITE else "mevcut",   # one page per edition
             "edition": config.EDITION,
             "version": config.APP_VERSION,
@@ -208,6 +218,21 @@ class Core:
     def set_mode(self, m):        self.settings["mode"] = m; self._save()
     def set_dns(self, d):         self.settings["doh_provider"] = d; self._save()
     def set_dns_enabled(self, b): self.settings["doh_enabled"] = bool(b); self._save()
+    def set_look(self, look):
+        if look in ("dark", "light", "system"):
+            self.settings["look"] = look; self._save(reload=False)
+    def set_method(self, m):      choose_method(self.settings, m); self._save()
+    def measure(self):
+        if self._is_up():
+            self.engine.remeasure()
+    def set_groups(self, keys):
+        self.settings["enabled_categories"] = [k for k in config.CATEGORIES if k in keys]
+        self._save()
+    def set_own_sites(self, text):
+        self.own_sites = config.site_names(text)
+        config.save_custom_domains(self.own_sites)
+        self._save()
+        return self.own_sites
     def set_theme(self, tk):
         return                            # one page per edition; kept so old pages' calls are harmless
     def set_autostart(self, b):
@@ -220,17 +245,22 @@ class Core:
         self.settings["autostart_engine"] = bool(b); self._save(reload=False)
 
     def get_log(self, n=20):
-        """Recent real ClientHello events (domain + bypass/pass) for the live log."""
-        ev = getattr(self.engine, "events", None) if (self.engine and self.running) else None
-        if not ev:
-            return []
+        """What happened to each connection, newest first; repeats become a count.
+
+        Kept in memory and gone once protection is off (see engine_log for why).
+        """
         out = []
-        for ts, host, act in list(ev)[-int(n or 20):]:
-            lt = time.localtime(ts)
-            out.append({"t": "%02d:%02d:%02d" % (lt.tm_hour, lt.tm_min, lt.tm_sec),
-                        "host": host, "act": act})
-        out.reverse()                 # newest first
-        return out
+        for ts, host, act in list(self.engine.events) if self.running else ():
+            if out and (out[-1]["host"], out[-1]["act"]) == (host, act):
+                out[-1]["n"] += 1
+            else:
+                out.append({"host": host, "act": act, "n": 1})
+            out[-1]["t"] = time.strftime("%H:%M:%S", time.localtime(ts))
+        return out[:-int(n or 20) - 1:-1]
+
+    def clear_log(self):
+        if self.engine:
+            self.engine.events.clear()
 
 
 # ---------------------------------------------------------------- IPC (localhost)
@@ -245,7 +275,13 @@ def _dispatch(core, msg):
     if m == "set_autostart":    return core.set_autostart(*a)
     if m == "set_autostart_engine": core.set_autostart_engine(*a); return None
     if m == "set_theme":        core.set_theme(*a); return None
+    if m == "set_look":         core.set_look(*a); return None
+    if m == "set_method":       core.set_method(*a); return None
+    if m == "measure":          core.measure(); return None
+    if m == "set_groups":       core.set_groups(*a); return None
+    if m == "set_own_sites":    return core.set_own_sites(*a)
     if m == "get_log":          return core.get_log(*a)
+    if m == "clear_log":        core.clear_log(); return None
     if m == "get_update":       return _update_dict(core)
     if m == "check_update":     return _check_update_now(core)
     if m == "apply_update":     return _start_apply(core)

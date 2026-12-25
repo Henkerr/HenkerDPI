@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -58,17 +57,7 @@ class SettingsActivity : Themed() {
     private fun build() {
         page.removeAllViews()
         inUse = null; measure = null
-        page.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(text(26f, R.color.text2, false).apply {
-                text = "‹"
-                gravity = Gravity.CENTER
-                contentDescription = getString(R.string.back)
-                background = ripple(true)
-                setOnClickListener { finish() }
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(text(20f, R.color.text, true).apply { setText(R.string.settings); setPadding(dp(4), 0, 0, 0) })
-        })
+        page.addView(header(R.string.settings))
 
         val looks = listOf("dark" to R.string.look_dark, "light" to R.string.look_light, "system" to R.string.look_system)
         section(R.string.look)
@@ -151,17 +140,6 @@ class SettingsActivity : Themed() {
         measure?.alpha = if (can) 1f else 0.4f
     }
 
-    private fun methodName(technique: String?) = when (technique) {
-        null, "" -> R.string.method_auto
-        "tlsrec" -> R.string.method_tlsrec
-        "tlsrec+split" -> R.string.method_tlsrec_split
-        "split:sni" -> R.string.method_split_sni
-        "split:record" -> R.string.method_split_record
-        "disorder" -> R.string.method_disorder
-        "oob" -> R.string.method_oob
-        else -> R.string.method_none
-    }
-
     // ---- saving ----
 
     private fun save(key: String, value: Any) = prefs.edit().apply {
@@ -215,11 +193,13 @@ class SettingsActivity : Themed() {
         val field = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             hint = "roblox.com, wattpad.com"
+            background = card(12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             setText(Options.ownSites(context))
             setSelection(length())
         }
         show(AlertDialog.Builder(this).setTitle(R.string.sites_own).setMessage(R.string.sites_own_why)
-            .setView(FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(field) })
+            .setView(FrameLayout(this).apply { setPadding(dp(20), dp(12), dp(20), 0); addView(field) })
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.done) { _, _ -> change("ownSites", Options.names(field.text.toString()).joinToString(", ")) })
     }
@@ -269,11 +249,6 @@ class SettingsActivity : Themed() {
     // ---- drawing ----
 
     private val context get() = this
-
-    private fun ripple(round: Boolean) = TypedValue().let {
-        theme.resolveAttribute(if (round) android.R.attr.selectableItemBackgroundBorderless else android.R.attr.selectableItemBackground, it, true)
-        getDrawable(it.resourceId)
-    }
 
     private var titled = false                         // the group that follows belongs to a title
 

@@ -1,0 +1,2 @@
+Kayıtlar ekranı eklendi: hangi bağlantının engeli aşıldı, hangisi doğrudan gitti, hangisi açılamadı, canlı görürsün.
+Kayıtlar yalnızca bellekte tutulur ve koruma kapanınca silinir.

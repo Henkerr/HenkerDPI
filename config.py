@@ -6,6 +6,7 @@ General-purpose DPI bypass. All sites or category-based filtering.
 import json
 import os
 import platform
+import re
 import sys
 import time
 
@@ -391,6 +392,8 @@ def _default_settings():
         # the user never picks anything. Set "strategy_mode" to "manual" to force
         # the decoy_mode/split_mode below instead (support/debug only).
         "strategy_mode": "auto",
+        # The window's look: "dark", "light" or "system".
+        "look": "dark",
         # Used when strategy_mode == "manual", and as the fallback if a
         # measurement cannot run at all. This pair is the longest-standing
         # confirmed one: right sequence number so a reassembling DPI swallows the
@@ -478,6 +481,16 @@ def load_custom_domains() -> list[str]:
     except Exception:
         pass
     return []
+
+
+def site_names(text: str) -> list[str]:
+    """Site names out of whatever was typed or pasted: addresses, commas, new lines."""
+    out = []
+    for word in re.split(r"[\s,;]+", text.lower()):
+        name = re.split(r"[/?#:]", word.split("://")[-1])[0].removeprefix("www.").strip(".")
+        if "." in name and name not in out:
+            out.append(name)
+    return out
 
 
 def save_custom_domains(domains: list[str]):

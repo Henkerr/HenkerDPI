@@ -8,7 +8,7 @@ val appVersion: String = Regex("""(?m)^APP_VERSION = "([^"]+)"""")
     .find(rootDir.resolve("../config.py").readText())!!.groupValues[1]
 val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
 // Raise for every APK handed out under the same version, 0 to 9.
-val build = 2
+val build = 3
 
 android {
     namespace = "com.henkerr.henkerdpi.lite"

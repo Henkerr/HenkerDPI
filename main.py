@@ -62,6 +62,24 @@ def is_admin() -> bool:
         return False
 
 
+# What Settings offers besides "automatic".
+METHODS = tuple("%s/%s" % pair for pair in autotune.CANDIDATES)
+
+
+def chosen_method(settings) -> str:
+    """The method picked by hand, or "" while the line decides."""
+    if settings.get("strategy_mode", "auto") == "auto":
+        return ""
+    return "%s/%s" % (settings.get("decoy_mode", "badsum"),
+                      settings.get("split_mode", "record"))
+
+
+def choose_method(settings, method: str) -> None:
+    settings["strategy_mode"] = "manual" if method in METHODS else "auto"
+    if method in METHODS:
+        settings["decoy_mode"], settings["split_mode"] = method.split("/")
+
+
 class BypassEngine:
     """Thread-safe DPI bypass engine — V2."""
 
@@ -105,7 +123,8 @@ class BypassEngine:
         self.stats = {"bypassed": 0, "passed": 0}
         # Recent per-ClientHello events (time, host, action) for the live UI log.
         from collections import deque
-        self.events = deque(maxlen=150)
+        self.events = deque(maxlen=500)
+        self.measuring = False
         self.running = False
 
     def _refresh_match_cache(self):
@@ -133,8 +152,16 @@ class BypassEngine:
         self._split_mode = split if split in SPLIT_MODES else "record"
 
     def reload_settings(self):
-        """Reload settings (called when mode changes from GUI)."""
+        """Reload settings (called when they change in the window)."""
+        old = chosen_method(self._settings)
         self._settings = load_settings()
+        new = chosen_method(self._settings)
+        if new != old and self.running:
+            if new:
+                self.events.append((time.time(), new, "method"))
+            else:                   # back to automatic: _tuned holds the manual pair
+                self._tuned = None
+                self._request_reset(remeasure=False)
         self._refresh_match_cache()
         # Keep the QUIC-drop handle in sync with the new mode: switching
         # ALL->SELECTIVE must CLOSE the system-wide UDP/443 drop (else it keeps
@@ -143,6 +170,16 @@ class BypassEngine:
         if self.running:
             self._sync_quic_handle()
         self._log(f"[*] Mode: {self._mode.upper()}")
+
+    @property
+    def method(self) -> str:
+        return "%s/%s" % (self._decoy_mode, self._split_mode)
+
+    def remeasure(self):
+        """Forget what was measured on every network and measure this one again."""
+        autotune._save_cache({})
+        self.measuring = True
+        self._request_reset(remeasure=True)
 
     def _sync_quic_handle(self):
         """Open or close the QUIC refuser to match the current mode+settings.
@@ -255,7 +292,7 @@ class BypassEngine:
                     # refused, so the app falls back to the TCP path the bypass
                     # can act on. Deduped per destination — Chromium re-probes
                     # QUIC constantly, and an unthrottled entry per probe would
-                    # flood the 150-slot ring and evict the bypass lines.
+                    # flood the ring and evict the bypass lines.
                     try:
                         dst = pkt.dst_addr
                         now = time.time()
@@ -453,6 +490,7 @@ class BypassEngine:
         # so the divert loop re-enters and re-measures instead of running the
         # strategy we just picked for the network we already left.
         self._retune.clear()
+        self.measuring = not chosen_method(self._settings)
         if reset:
             self._reapply_dns()
             # Reopen the QUIC refuser too, so a network change or a heal leaves
@@ -482,6 +520,8 @@ class BypassEngine:
                            self._settings.get("split_mode", "record"))
             self._refresh_match_cache()
             self._log(f"[!] Otomatik strateji secimi basarisiz ({e}) — varsayilan")
+        self.measuring = False
+        self.events.append((time.time(), self.method, "method"))
 
     def _reapply_dns(self):
         """Re-pin secure DNS to the adapter that is now the default route.

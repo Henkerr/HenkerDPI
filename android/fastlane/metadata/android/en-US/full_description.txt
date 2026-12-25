@@ -8,6 +8,7 @@ HOW IT WORKS
 • It covers every app on the phone, browsers included.
 • Site names are looked up over encrypted DNS.
 • If you prefer, choose the method, the DNS service, the sites and the theme yourself in Settings.
+• The log shows live which connection was unblocked and which went out directly.
 • An app that refuses to run beside a VPN can be kept outside.
 
 WHY IT ASKS FOR VPN PERMISSION
@@ -20,7 +21,7 @@ WHAT IT DOES NOT DO
 • It cannot run together with another VPN. Android allows one at a time.
 
 PRIVACY
-No account, no ads, no tracking. The sites you visit are not recorded. To find their addresses, site names are sent to the DNS service of Cloudflare, Google or Quad9. If none of them answers, your network's own DNS is used.
+No account, no ads, no tracking. The log of recent connections stays in the memory of your device and is erased when protection goes off. To find their addresses, site names are sent to the DNS service of Cloudflare, Google or Quad9. If none of them answers, your network's own DNS is used.
 
 The source code is open for anyone to read:
 https://github.com/Henkerr/HenkerDPI

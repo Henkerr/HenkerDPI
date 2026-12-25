@@ -39,6 +39,12 @@
             android:label="@string/settings"
             android:screenOrientation="portrait" />
 
+        <activity
+            android:name=".LogActivity"
+            android:exported="false"
+            android:label="@string/log"
+            android:screenOrientation="portrait" />
+
         <service
             android:name=".BypassService"
             android:exported="false"

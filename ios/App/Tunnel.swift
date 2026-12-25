@@ -11,6 +11,7 @@ final class Tunnel: ObservableObject {
     @Published private(set) var technique = ""         // in use now
     @Published private(set) var measuring = false
     @Published private(set) var problem: String?
+    @Published private(set) var lines: [Journal.Line] = []       // only while the log is open
 
     private var manager: NETunnelProviderManager?
     private var busy = false                           // between the tap and iOS taking over
@@ -90,7 +91,7 @@ final class Tunnel: ObservableObject {
         case .disconnecting: phase = .stopping
         default: phase = .off
         }
-        if phase != .on { measuring = false; technique = "" }
+        if phase != .on { measuring = false; technique = ""; lines = [] }
     }
 
     func refresh() async {
@@ -109,12 +110,23 @@ final class Tunnel: ObservableObject {
         Task { await tell(Data([3])) }
     }
 
-    private func tell(_ message: Data) async {
-        guard phase == .on, let s = manager?.connection as? NETunnelProviderSession else { return }
-        let reply: Data? = await withCheckedContinuation { done in
+    func readLog(clear: Bool = false) async {
+        guard let d = await ask(Data([clear ? 5 : 4])), phase == .on,
+              let new = try? JSONDecoder().decode([Journal.Line].self, from: d) else { return }
+        if new != lines { lines = new }
+    }
+
+    func forgetLog() { lines = [] }
+
+    private func ask(_ message: Data) async -> Data? {
+        guard phase == .on, let s = manager?.connection as? NETunnelProviderSession else { return nil }
+        return await withCheckedContinuation { done in
             do { try s.sendProviderMessage(message) { done.resume(returning: $0) } } catch { done.resume(returning: nil) }
         }
-        let f = String(decoding: reply ?? Data(), as: UTF8.self).split(separator: " ", omittingEmptySubsequences: false)
+    }
+
+    private func tell(_ message: Data) async {
+        let f = String(decoding: await ask(message) ?? Data(), as: UTF8.self).split(separator: " ", omittingEmptySubsequences: false)
         guard f.count == 3, phase == .on else { return }
         bypassed = Int(f[0]) ?? 0
         technique = String(f[1])

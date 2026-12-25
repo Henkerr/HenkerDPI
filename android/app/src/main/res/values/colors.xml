@@ -6,4 +6,5 @@
     <color name="text">#14161A</color>
     <color name="text2">#5B6170</color>
     <color name="accent">#0B7F43</color>
+    <color name="bad">#C0342B</color>
 </resources>

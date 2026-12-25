@@ -8,6 +8,7 @@ HOW IT WORKS
 • It covers every app on your iPhone and iPad, browsers included.
 • Site names are looked up over encrypted DNS.
 • If you prefer, choose the method, the DNS service, the sites and the theme yourself in Settings.
+• The log shows live which connection was unblocked and which went out directly.
 
 WHY IT ASKS FOR VPN PERMISSION
 iOS lets an app handle the connections of other apps only as a VPN. That is why it asks for VPN permission the first time, and why a VPN icon appears on the screen. This "VPN" starts and ends inside your device. Your traffic does not pass through a server of ours. It goes straight to the site.
@@ -19,7 +20,7 @@ WHAT IT DOES NOT DO
 • It cannot run together with another VPN. iOS allows one at a time.
 
 PRIVACY
-No account, no ads, no tracking. The sites you visit are not recorded. To find their addresses, site names are sent to the DNS service of Cloudflare, Google or Quad9. If none of them answers, your network's own DNS is used.
+No account, no ads, no tracking. The log of recent connections stays in the memory of your device and is erased when protection goes off. To find their addresses, site names are sent to the DNS service of Cloudflare, Google or Quad9. If none of them answers, your network's own DNS is used.
 
 The source code is open for anyone to read:
 https://github.com/Henkerr/HenkerDPI

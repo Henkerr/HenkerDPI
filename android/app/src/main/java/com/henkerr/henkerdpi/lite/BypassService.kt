@@ -87,6 +87,7 @@ class BypassService : VpnService() {
         options = Options.load(this)
         dns.prefer(options.resolver)
         options.technique?.let { technique = it }
+        Journal.clear()
         if (!connect()) return false
         bypassed.set(0)
         watchNetwork()
@@ -171,11 +172,11 @@ class BypassService : VpnService() {
     private fun tune(n: Network, properties: LinkProperties) {
         val mine = ++generation
         measuring = false
-        options.technique?.let { technique = it; return }
+        options.technique?.let { use(it); return }
         val cache = getSharedPreferences("techniques", Context.MODE_PRIVATE)
         val id = signature(n, properties)
         cache.getString(id, null)?.takeIf { it in Desync.TECHNIQUES }?.let {
-            technique = it
+            use(it)
             Log.i(TAG, "technique $it (cached)")
             return
         }
@@ -184,11 +185,16 @@ class BypassService : VpnService() {
         tuning = Thread({
             val (best, sure) = Tuner(dns) { mine != generation }.choose()
             if (mine != generation) return@Thread
-            technique = best
+            use(best)
             measuring = false
             Log.i(TAG, "technique $best (measured, sure=$sure)")
             if (sure) cache.edit().putString(id, best).apply()
         }, "tuner").also { it.start() }
+    }
+
+    private fun use(t: String) {
+        technique = t
+        Journal.add(t, Journal.METHOD)
     }
 
     private fun signature(n: Network, p: LinkProperties): String {
@@ -219,6 +225,7 @@ class BypassService : VpnService() {
         tunnel?.close()
         tunnel = null
         network = null
+        Journal.clear()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

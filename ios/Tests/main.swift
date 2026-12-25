@@ -80,6 +80,13 @@ func unitTests() {
     precondition(try! JSONDecoder().decode(Options.self, from: JSONEncoder().encode(o)) == o)
     dns.prefer("9.9.9.9"); precondition(dns.order == ["9.9.9.9", "1.1.1.1", "8.8.8.8"])
     dns.prefer("6.6.6.6"); precondition(dns.order == Dns.servers)      // never one we do not know
+    let j = Journal()
+    for (h, e) in [("a.example", Journal.End.pass), ("a.example", .pass), ("a.example", .bypass), ("a.example", .pass)] { j.add(h, e) }
+    precondition(j.all.map { "\($0.end) \($0.n)" } == ["pass 1", "bypass 1", "pass 2"])
+    precondition(try! JSONDecoder().decode([Journal.Line].self, from: JSONEncoder().encode(j.all)) == j.all)
+    for i in 0..<1000 { j.add("\(i).example", .fail) }
+    precondition(j.all.count == 300 && j.all[0].host == "999.example" && Set(j.all.map(\.id)).count == 300)
+    j.clear(); precondition(j.all.isEmpty)
     print("unit tests ok")
 }
 
@@ -121,6 +128,8 @@ func serve(_ port: Int) {
     engine.stop()
     var u = rusage(); getrusage(RUSAGE_SELF, &u)
     let cpu = Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6
+    let ends = Dictionary(grouping: engine.journal.all, by: \.end).map { "\($0) \($1.map(\.n).reduce(0, +))" }.sorted()
+    print("log:", ends.joined(separator: ", "))
     print("reshaped \(engine.bypassed) handshakes, peak memory \(u.ru_maxrss / 1_048_576) MB, cpu \(cpu) s")
 }
 

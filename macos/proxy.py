@@ -102,7 +102,7 @@ class DesyncProxy:
 
     def __init__(self, resolver, technique=lambda: "tlsrec",
                  scope=None, settings_snapshot=None, log=print,
-                 host="127.0.0.1", port=0):
+                 host="127.0.0.1", port=0, on_event=lambda host, act: None):
         self._resolver = resolver
         self._technique = technique
         # The PAC needs the mode and the domain list, the hot path needs only a
@@ -114,6 +114,7 @@ class DesyncProxy:
         # would require the answer we are asking for.
         self._direct_hosts = tuple(getattr(resolver, "servers", ())) or ()
         self._log = log
+        self._on_event = on_event         # (host, "bypass" | "pass" | "fail")
         self._host, self._want_port = host, port
         self._server = None
         self._thread = None
@@ -390,6 +391,11 @@ class DesyncProxy:
                 return False
             return True
 
+    def forget_fallbacks(self):
+        """Another technique is in use: give every host a chance with it."""
+        with self._fallback_lock:
+            self._fallback.clear()
+
     def _remember_fallback(self, name):
         with self._fallback_lock:
             self._fallback[name] = time.time() + FALLBACK_TTL
@@ -431,6 +437,7 @@ class DesyncProxy:
                                   "untouched" % host)
                         self._remember_fallback(host)
                     self._count(attempt)
+                    self._on_event(host, "pass" if attempt == "none" else "bypass")
                     return sock, reply
                 last = OSError("server refused the handshake" if reply else
                                "server closed without replying")
@@ -438,6 +445,7 @@ class DesyncProxy:
                 last = e
             _close(sock)
         self.stats["failed"] += 1
+        self._on_event(host, "fail")
         self._log("[!] %s:%d — %s" % (host, port, last))
         return None, b""
 

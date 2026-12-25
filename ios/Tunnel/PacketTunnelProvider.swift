@@ -78,12 +78,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         measuring = false
         round += 1
         if let t = chosen.technique {
-            engine?.technique = t
+            use(t)
             return
         }
         let known = UserDefaults.standard.dictionary(forKey: "techniques") as? [String: String] ?? [:]
         if let t = known[id], Desync.techniques.contains(t) {
-            engine?.technique = t
+            use(t)
             return
         }
         engine?.technique = Desync.techniques[0]
@@ -94,9 +94,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
     }
 
+    private func use(_ technique: String) {
+        engine?.technique = technique
+        engine?.journal.add(technique, .method)
+    }
+
     private func measured(_ id: String, _ best: String, _ sure: Bool) {
         measuring = false
-        engine?.technique = best
+        use(best)
         log.info("technique \(best, privacy: .public) sure=\(sure)")
         if sure {
             var all = UserDefaults.standard.dictionary(forKey: "techniques") as? [String: String] ?? [:]
@@ -133,6 +138,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     /// First byte: 1 only asks for the numbers, 2 brings new settings, 3 measures the line again.
+    /// 4 asks for the log instead, 5 empties it first.
     override func handleAppMessage(_ message: Data) async -> Data? {
         await withCheckedContinuation { done in
             queue.async { [self] in
@@ -141,6 +147,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 case 3:
                     UserDefaults.standard.removeObject(forKey: "techniques")
                     if let network { tune(network) }
+                case 4, 5:
+                    if message.first == 5 { engine?.journal.clear() }
+                    return done.resume(returning: try? JSONEncoder().encode(engine?.journal.all ?? []))
                 default: break
                 }
                 let e = engine

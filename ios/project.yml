@@ -17,7 +17,7 @@ targets:
   HenkerDPILite:
     type: application
     platform: iOS
-    sources: [App, Core/Options.swift, { path: ../mobile/sites.json, buildPhase: resources }]
+    sources: [App, Core/Options.swift, Core/Journal.swift, { path: ../mobile/sites.json, buildPhase: resources }]
     dependencies: [{ target: Tunnel }]
     settings: { PRODUCT_BUNDLE_IDENTIFIER: "$(HDPI_BUNDLE_ID)", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon }
     info:

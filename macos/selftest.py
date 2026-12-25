@@ -344,6 +344,64 @@ def run(log=print, lite=False) -> int:
             px.stop()
     check("listener is local and survives noise", listener)
 
+    # 9a. The live log says what happened to each connection, changing the method
+    #     asks for no password, and new sites reach the browsers.
+    def log_and_method():
+        import config
+        from macos import engine as mod
+        e = mod.BypassEngine(log_callback=lambda m: None)
+        px = mod.DesyncProxy(e._resolver, settings_snapshot=e._snapshot,
+                             log=lambda m: None, on_event=e._on_event)
+        answers = {"open.example": b"\x16\x03\x03", "dead.example": b""}
+        real, load = mod.autotune_mac.desync.connect_desynced, mod.load_settings
+        domains, own = mod.get_all_domains, ["a.example"]
+
+        class Sock:
+            def __init__(self, host): self.host = host
+            def settimeout(self, s): pass
+            def recv(self, n): return answers[self.host]
+            def close(self): pass
+        settings = {"mode": config.MODE_SELECTIVE}
+        published = []
+        try:
+            mod.autotune_mac.desync.connect_desynced = lambda host, *a, **k: Sock(host)
+            mod.load_settings = lambda: dict(settings)
+            mod.get_all_domains = lambda s=None: list(own)
+            px._open_upstream("open.example", 443, b"\x16", "tlsrec")
+            px._open_upstream("open.example", 443, b"\x16", "none")
+            px._open_upstream("dead.example", 443, b"\x16", "tlsrec")
+            got = [(h, a) for _, h, a in e.events]
+            if got != [("open.example", "bypass"), ("open.example", "pass"),
+                       ("dead.example", "fail")]:
+                raise AssertionError("log says %r" % (got,))
+            e._proxy = px
+            e._sysproxy = type("P", (), {"active": True, "apply":
+                               lambda self, *a: published.append(a) or True})()
+            e._settings = dict(settings)
+            e._publish(px)
+            mod.choose_method(settings, "disorder")
+            e.reload_settings()
+            if len(published) != 1 or not e._retune.is_set():
+                raise AssertionError("a new method published the PAC again")
+            e._apply_strategy()
+            if e.method != "disorder" or e.events[-1][1:] != ("disorder", "method"):
+                raise AssertionError("method is %r" % e.method)
+            own.append("b.example")
+            e.reload_settings()
+            if len(published) != 2:
+                raise AssertionError("a new site never reached the browsers")
+            mod.choose_method(settings, "")
+            if mod.chosen_method(settings):
+                raise AssertionError("automatic did not stick")
+        finally:
+            mod.autotune_mac.desync.connect_desynced = real
+            mod.load_settings, mod.get_all_domains = load, domains
+        names = config.site_names(" https://www.Roblox.com/home?x=1, wattpad.com;\n"
+                                  "roblox.com  a.b:443 localhost . ")
+        if names != ["roblox.com", "wattpad.com", "a.b"]:
+            raise AssertionError("names read as %r" % names)
+    check("log, method and own sites", log_and_method)
+
     # 9b. Off means off: what was opened while on must not outlive it, and the
     #     cut must not wait for the password prompt behind the restore.
     def off_cuts():

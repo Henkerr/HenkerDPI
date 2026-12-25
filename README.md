@@ -19,7 +19,7 @@
 
 <sub>Or use the [download page](https://henkerr.github.io/HenkerDPI/), which leads with your own.</sub>
 
-### [⬇ Download the Android APK](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-2/HenkerDPI-Lite-android.apk)
+### [⬇ Download the Android APK](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-3/HenkerDPI-Lite-android.apk)
 
 <sub>HenkerDPI Lite, test version, Android 8.0+ — [how to install it](#android--install-the-apk).</sub>
 
@@ -32,12 +32,12 @@
 | **macOS** · Apple Silicon | `HenkerDPI-macOS-arm64.dmg` | macOS 11+ |
 | **macOS** · Intel | `HenkerDPI-macOS-x86_64.dmg` | macOS 11+ |
 | **macOS** (Lite) | `HenkerDPI-Lite-macOS-arm64.dmg` / `-x86_64.dmg` | macOS 11+ |
-| **Android** (Lite, test version) | [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-2/HenkerDPI-Lite-android.apk) | Android 8.0+ |
+| **Android** (Lite, test version) | [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-3/HenkerDPI-Lite-android.apk) | Android 8.0+ |
 
 Every release publishes the SHA-256 of its assets. Installation steps for both are under
 [Installation](#installation).
 
-**On a phone:** the Android APK is a test version with [its own release page](https://github.com/tariktunc/HenkerDPI/releases/tag/lite-3.1.0-2);
+**On a phone:** the Android APK is a test version with [its own release page](https://github.com/tariktunc/HenkerDPI/releases/tag/lite-3.1.0-3);
 see [how to install it](#android--install-the-apk). For iPhone, Lite is built from source for now; see [Android and iOS](#android-and-ios).
 
 A general-purpose DPI (Deep Packet Inspection) bypass tool for **Windows** and **macOS**. Access any blocked website freely without a VPN.
@@ -53,6 +53,10 @@ The two builds reach that same result differently, because the platforms allow d
 - **8 Preset Categories** — Social Media, Discord, Video/Streaming, Knowledge/Wiki, Developer, News/Media, VPN/Proxy, AI Services
 - **Secure DNS** — Redirects system DNS to Cloudflare, Google, or Quad9 to bypass ISP DNS hijacking/blocking, with automatic cross-provider fallback
 - **Custom Domains** — Add any domain to the bypass list
+- **Live log** — Every connection as it happens: bypassed, direct or failed. Kept in memory only and erased when
+  protection goes off, in the full and the Lite edition alike
+- **Method, theme and measuring by hand** — Automatic by default; both editions let you pin a method, measure
+  the line again, and switch between dark and light
 - **8 Languages** — English, Turkish, Hindi, Japanese, Chinese, Russian, German, Danish
 - **Tray / menu bar** — Closing the window leaves it running in the Windows tray or the macOS menu bar
 - **Autostart** — A Windows scheduled task, or a macOS login item. On a Mac a second switch decides
@@ -77,9 +81,9 @@ Additionally:
 
 ## If a site still will not open
 
-The bypass configures itself, so the first thing to try is forcing a fresh measurement: close HenkerDPI, delete `%LOCALAPPDATA%\HenkerDPI\autotune.json`, and start it again. The app re-measures your line from scratch and logs which strategy it picked.
+The bypass configures itself, so the first thing to try is forcing a fresh measurement: open the settings while protection is on and press **Measure the line again**. The app re-measures your line from scratch and logs which strategy it picked.
 
-The measurement is cached per network, and it re-runs by itself when you connect to a different one. If you want to pin a strategy by hand (support and debugging only), set `"strategy_mode": "manual"` in `%LOCALAPPDATA%\HenkerDPI\settings.json` and the `decoy_mode` / `split_mode` values there are used instead.
+The measurement is cached per network, and it re-runs by itself when you connect to a different one. If you want to pin a strategy by hand (support and debugging only), choose it under **Method** in the settings. *Automatic* goes back to measuring.
 
 ## IPv6 Bypass (experimental, opt-in)
 
@@ -401,9 +405,16 @@ once, also while the protection is on.
 | Sites | All sites | All sites, or only the groups you pick and the addresses you add |
 | Left outside (Android) | None | Apps that keep the normal connection, such as a bank app that refuses to run beside a VPN |
 
+### Log
+
+The list icon on the main screen opens it. Each line is one connection: the time, the site and how it ended.
+*Unblocked* means the line cut it and the app opened it anyway, *Direct* means it went out untouched, and
+*Failed* means it never answered. You can search, filter and clear it. It lives in the phone's memory only, is
+never written to a file, and is erased when protection goes off.
+
 ### Android — Install the APK
 
-1. On the phone, open [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-2/HenkerDPI-Lite-android.apk).
+1. On the phone, open [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-3/HenkerDPI-Lite-android.apk).
 2. Android asks whether this browser may install apps. Allow it, then tap **Install**.
 3. Open HenkerDPI Lite, tap the round button and accept the VPN request.
 

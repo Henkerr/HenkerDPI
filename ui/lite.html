@@ -9,6 +9,7 @@
 <style>
 :root{--bg:#0a0b0d;--card:#141518;--line:#24262b;--fg:#f4f6f9;--fg2:#9499a6;--fg3:#6d7280;
   --acc:#3ddc84;--acc-rgb:61,220,132}
+:root[data-look=light]{--bg:#f4f5f7;--card:#fff;--line:#dce0e6;--fg:#14161a;--fg2:#5b6170;--fg3:#656b7a;--acc:#0b7f43;--acc-rgb:11,127,67}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--fg);font:14px/1.4 "Segoe UI",-apple-system,system-ui,sans-serif;
@@ -17,15 +18,13 @@ body{background:var(--bg);color:var(--fg);font:14px/1.4 "Segoe UI",-apple-system
 .top{position:relative;height:44px;display:flex;align-items:center;justify-content:center}
 .wm{font-weight:700;font-size:20px;letter-spacing:.01em}
 .wm b{color:var(--acc);font-weight:700}
-.gear{position:absolute;right:12px;top:6px;width:34px;height:32px;border:none;border-radius:8px;
-  background:transparent;color:var(--fg2);cursor:pointer;display:grid;place-items:center}
-.gear:hover,.gear:focus-visible{background:var(--line);color:var(--fg);outline:none}
-.gear svg{width:19px;height:19px}
+.gear,.logs{position:absolute;right:14px;top:6px}
+.logs{right:auto;left:14px}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:0 20px}
 .pwr{width:150px;height:150px;border-radius:50%;border:2px solid var(--line);background:var(--card);
   color:var(--fg3);cursor:pointer;display:grid;place-items:center;transition:border-color .2s,color .2s,box-shadow .2s}
 .pwr svg{width:58px;height:58px}
-.pwr:hover,.pwr:focus-visible{border-color:var(--fg3);color:var(--fg2);outline:none}
+.pwr:hover{border-color:var(--fg3);color:var(--fg2)}
 .pwr.on{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 8px rgba(var(--acc-rgb),.08),0 0 38px rgba(var(--acc-rgb),.28)}
 .pwr:disabled{opacity:.6;cursor:default}
 .st{text-align:center}
@@ -37,8 +36,9 @@ footer span{background:var(--card);border:1px solid var(--line);border-radius:99
 </style>
 </head><body>
 <div class="top">
+  <button class="hdpi-ico logs" id="logs" title="Kayıtlar" aria-label="Kayıtlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
   <div class="wm">HENKER<b>DPI</b></div>
-  <button class="gear" id="gear" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+  <button class="hdpi-ico gear" id="gear" title="Ayarlar" aria-label="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
 </div>
 <main>
   <button class="pwr" id="pwr" aria-label="Korumayı aç / kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></button>
@@ -75,6 +75,7 @@ $("pwr").addEventListener("click", async () => {
   try { await HDPI.toggle(); } catch (e) {}
   busy = b.disabled = false; P.tick();
 });
-$("gear").addEventListener("click", () => HDPI.openSettings());
+$("gear").addEventListener("click", HDPI.openSettings);
+$("logs").addEventListener("click", HDPI.openLog);
 </script>
 </body></html>

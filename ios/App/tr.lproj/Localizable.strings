@@ -11,6 +11,17 @@
 "failed" = "Koruma başlatılamadı.";
 "settings" = "Ayarlar";
 "done" = "Bitti";
+"log" = "Kayıtlar";
+"log.clear" = "Temizle";
+"log.search" = "Site ara";
+"log.all" = "Tümü";
+"log.bypass" = "Engel aşıldı";
+"log.pass" = "Doğrudan";
+"log.fail" = "Açılamadı";
+"log.off" = "Koruma kapalı. Açınca bağlantılar burada görünür.";
+"log.empty" = "Henüz bağlantı yok.";
+"log.none" = "Eşleşen kayıt yok.";
+"log.why" = "Yalnızca bu cihazın belleğinde tutulur. Koruma kapanınca silinir.";
 "look" = "Görünüm";
 "look.dark" = "Koyu";
 "look.light" = "Açık";
@@ -53,7 +64,7 @@
 "source" = "Kaynak kodu";
 "reset" = "Varsayılana dön";
 "privacy.none" = "Uygulamayı geliştirenler senden hiçbir veri almaz. Uygulamada hesap, reklam ya da istatistik aracı yok. Bize ait bir sunucu da yok.";
-"privacy.vpn" = "VPN izni, bağlantıların cihazının içinde uygulamadan geçmesi içindir. Trafiğin doğrudan gideceği siteye gider. Şifrelemesi açılmaz, kaydı tutulmaz.";
+"privacy.vpn" = "VPN izni, bağlantıların cihazının içinde uygulamadan geçmesi içindir. Trafiğin doğrudan gideceği siteye gider. Şifrelemesi açılmaz. Kayıtlar ekranı hangi sitelere bağlanıldığını gösterir. Bu liste yalnızca cihazının belleğinde tutulur ve koruma kapanınca silinir.";
 "privacy.dns" = "Site adları, adreslerini bulmak için şifreli olarak Cloudflare, Google ya da Quad9'a sorulur. Bu hizmetler sorulan adı ve IP adresini görür. Hiçbiri yanıt vermezse ve yerel ağ adlarında, bağlı olduğun ağın DNS'i kullanılır.";
 "privacy.probe" = "Yöntem otomatikken, yeni bir ağda neyin işe yaradığını ölçmek için discord.com, gateway.discord.gg, x.com, www.instagram.com, www.google.com ve www.cloudflare.com adreslerine kısa deneme bağlantıları açılır. Sana ait bir bilgi gönderilmez.";
 "privacy.kept" = "Ayarların ve her ağ için işe yarayan yöntem yalnızca cihazında saklanır. Uygulamayı kaldırınca silinir.";

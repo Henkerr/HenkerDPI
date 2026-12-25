@@ -17,13 +17,15 @@ extension Color {
     static let accent = Color(0x3DDC84, 0x0B7F43), page = Color(0x0A0B0D, 0xF4F5F7)
     static let card = Color(0x141518, 0xFFFFFF), line = Color(0x24262B, 0xDCE0E6)
     static let text = Color(0xF4F6F9, 0x14161A), text2 = Color(0x9499A6, 0x5B6170)
+    static let bad = Color(0xFF7A70, 0xC0342B)
 }
 
-/// The Lite page, natively: one button and one status line. The rest is in Settings.
+/// The Lite page, natively: one button and one status line. The rest is behind the two icons.
 struct MainView: View {
     @StateObject private var tunnel = Tunnel()
     @StateObject private var settings = Settings()
     @State private var showsSettings = false
+    @State private var showsLog = false
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
@@ -33,13 +35,8 @@ struct MainView: View {
                     .font(.title2.bold())
                     .accessibilityLabel("HenkerDPI")
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .overlay(alignment: .trailing) {
-                        Button { showsSettings = true } label: {
-                            Image(systemName: "gearshape").font(.title3).foregroundColor(.text2)
-                                .frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .accessibilityLabel(Text("settings"))
-                    }
+                    .overlay(alignment: .leading) { icon("list.bullet", "log") { showsLog = true } }
+                    .overlay(alignment: .trailing) { icon("gearshape", "settings") { showsSettings = true } }
                 Spacer()
                 PowerButton(on: tunnel.phase == .on) { tunnel.toggle(settings.options) }
                     .disabled(tunnel.phase == .starting || tunnel.phase == .stopping)
@@ -62,6 +59,7 @@ struct MainView: View {
         }
         .background(Color.page.ignoresSafeArea())
         .sheet(isPresented: $showsSettings) { SettingsView(settings: settings, tunnel: tunnel) }
+        .sheet(isPresented: $showsLog) { LogView(tunnel: tunnel) }
         .onAppear(perform: settings.dress)
         .onChange(of: settings.theme) { _ in settings.dress() }
         .onChange(of: settings.options) { tunnel.apply($0) }
@@ -82,6 +80,14 @@ struct MainView: View {
         let time = s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                              : String(format: "%d:%02d", s / 60, s % 60)
         return Text(String(format: NSLocalizedString("stats", comment: ""), time, tunnel.bypassed.formatted()))
+    }
+
+    private func icon(_ image: String, _ name: LocalizedStringKey, tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            Image(systemName: image).font(.title3).foregroundColor(.text2)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(name))
     }
 
     private func chip(_ key: LocalizedStringKey) -> some View {

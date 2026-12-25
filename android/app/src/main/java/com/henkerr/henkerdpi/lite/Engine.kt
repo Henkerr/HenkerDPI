@@ -128,7 +128,7 @@ class Engine(
             selector.select(nextTimeout())
             woken.set(false)
             if (resetAll.getAndSet(false)) {
-                tcp.values.toList().forEach { it.abort() }
+                tcp.values.toList().forEach { it.abort(told = true) }
                 udp.values.forEach { it.close() }
                 udp.clear()
                 blocked.clear()
@@ -160,7 +160,7 @@ class Engine(
             }
             if (inbox.isNotEmpty()) selector.wakeup()
         }
-        tcp.values.toList().forEach { it.abort() }
+        tcp.values.toList().forEach { it.abort(told = true) }
         udp.values.forEach { it.close() }
         selector.close()
     }
@@ -237,6 +237,7 @@ class Engine(
             val round = decoyed[peer] ?: 0
             if (round >= Desync.DECOY_ROUNDS || decoyed.size > 64) return
             decoyed[peer] = round + 1
+            if (round == 0) Journal.add("${Packets.ipText(dst)}:$dport", Journal.BYPASS)
             repeat(Desync.DECOYS) { send(ByteBuffer.allocate(Desync.DECOY_SIZE), dst, dport) }
         }
 
@@ -324,6 +325,11 @@ class Engine(
         private var other: String? = null              // what to try if this fails
         private var asked = 0L
 
+        // For the log, where each connection appears once.
+        private var place = Packets.ipText(key.dst) + if (key.dport == 443) "" else ":${key.dport}"
+        private var tls = false
+        private var told = false
+
         // app -> server
         private var rcvNxt = isn + 1
         private var hello: Fifo? = Fifo()              // first bytes, until they can be reshaped
@@ -410,6 +416,11 @@ class Engine(
             }
             trial = null; other = null
             return true
+        }
+
+        private fun tell(act: String) {
+            if (!told) Journal.add(place, act)
+            told = true
         }
 
         private fun synAck() {
@@ -500,6 +511,8 @@ class Engine(
             hello = null
             if (first.isEmpty()) return
             val name = Desync.sni(first)
+            if (name != null) place = name
+            tls = Desync.recordLength(first) > 0
             val technique = if (Options.covers(sites(), name)) wanted else "none"
             attempt = technique
             if (technique != "none" && Desync.recordLength(first) > 0) {
@@ -565,10 +578,15 @@ class Engine(
             io.limit(minOf(io.capacity(), SEND_BUFFER - down.size).coerceAtLeast(0))
             if (io.hasRemaining()) {
                 val n = channel.read(io)
-                if (n < 0) { if (retry()) return; serverEof = true }
+                if (n < 0) { if (retry()) return; serverEof = true; if (hello == null) tell(Journal.FAIL) }
                 else {
                     io.flip()
                     if (n > 0 && trial != null && !answered(io.get(0)) && retry()) return
+                    if (n > 0 && !told) tell(when {
+                        !tls -> Journal.PASS
+                        io.get(0).toInt() != 0x16 -> Journal.FAIL
+                        else -> if (attempt == "none") Journal.PASS else Journal.BYPASS
+                    })
                     down.append(io); held += n
                 }
                 dirty += this
@@ -652,8 +670,10 @@ class Engine(
             }
         }
 
-        fun abort() {
+        /** [told]: cut by us, which says nothing about the site. */
+        fun abort(told: Boolean = false) {
             if (gone) return
+            if (!told && (!linked || hello == null)) tell(Journal.FAIL)
             write(
                 if (open) Packets.tcp(key.dst, key.dport, app, key.sport, sndNxt, rcvNxt, RST or ACK, 0)
                 else Packets.tcp(key.dst, key.dport, app, key.sport, 0, rcvNxt, RST or ACK, 0)

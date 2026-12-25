@@ -171,6 +171,10 @@ private final class App: @unchecked Sendable {
 func serversThatRefuse() {
     let server = Server(), app = App(), h = hello("blocked.example")
     app.engine.start()
+    func logged(_ what: String, _ end: Journal.End) {
+        let l = app.engine.journal.all.first
+        precondition(l?.end == end && l?.host == "blocked.example", "\(what): the log says \(String(describing: l))")
+    }
     func open(_ what: String, tries: Int) {
         server.reset()
         precondition(app.ask(server.port, h).first == 0x16, "\(what): no ServerHello")
@@ -183,8 +187,10 @@ func serversThatRefuse() {
         server.line = .open; server.taste = .alert
         open("\(t): site nobody blocks", tries: 1)
         precondition(server.seen[0].bytes == h, "\(t): reshaped without need")
+        logged("\(t): not blocked", .pass)
         server.line = .resetsName; server.taste = .any
         open("\(t): blocked by reset", tries: 2)
+        logged("\(t): blocked", .bypass)
         open("\(t): remembered", tries: 1)
         server.line = .open
         for taste in [Server.Taste.alert, .eof, .reset] where t.hasPrefix("tlsrec") {
@@ -205,6 +211,7 @@ func serversThatRefuse() {
     server.line = .resetsName
     app.engine.sites = ["other.example"]; server.reset()
     precondition(app.ask(server.port, h).isEmpty && server.seen.count == 1 && server.seen[0].bytes == h, "touched a site not chosen")
+    logged("blocked and not chosen", .fail)
     app.engine.sites = ["example"]
     open("chosen", tries: 2)
     app.engine.sites = nil
@@ -214,6 +221,7 @@ func serversThatRefuse() {
     precondition(!server.cut)
     app.engine.stop()
     precondition(app.wasCut(), "the app was not told")
+    logged("switched off", .bypass)                    // our own cut is not the site's failure
     usleep(100_000)
     precondition(server.cut, "the site is still connected")
     print("servers that refuse ok, off cuts what was open")

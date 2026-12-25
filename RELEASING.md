@@ -45,6 +45,7 @@ build that will be published, and write the date and the device next to each in 
 - [ ] Aeroplane mode on and off; phone locked for an hour: still connected
 - [ ] Phone restarted: off until switched on. On Android with *Always-on VPN*: connected by itself
 - [ ] Settings, while switched on: a method, a DNS service, chosen sites, both looks; on Android an app kept outside
+- [ ] Log: sites appear as they are opened, search and filters work, and it is empty after switching off and on
 - [ ] Switched off: the VPN sign disappears and the internet works
 - [ ] One day of normal use: battery share in Settings looks reasonable
 - [ ] Mac: quit the app, then Settings > Network > Proxies looks as it did before

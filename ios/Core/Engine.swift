@@ -27,6 +27,7 @@ final class Engine: @unchecked Sendable {
     private static let answerWait = 3.0                // some lines drop a blocked name silently
     private static let rtoMin = 0.6, giveUp = 60.0
 
+    let journal = Journal()
     private let dns: Dns
     private let output: ([Bytes]) -> Void
     private let isLocal: (UInt32) -> Bool
@@ -115,7 +116,7 @@ final class Engine: @unchecked Sendable {
                 return (running, resetAll, inbox, answers)
             }
             if reset || !go {
-                tcp.values.forEach { $0.abort() }
+                tcp.values.forEach { $0.abort(told: true) }
                 udp.values.forEach { close($0.fd) }
                 udp.removeAll()
                 blockedHosts.removeAll()
@@ -173,8 +174,9 @@ final class Engine: @unchecked Sendable {
             guard let u = udp[sport] ?? openUdp(src, sport), let (_, addr) = Sockets.address(dst, dport) else { return }
             u.used = Sockets.now()
             if Desync.opensCall(p, h + 8, end - h - 8), technique != "none", !isLocal(dst),
-               Options.covers(sites, "discord.media") {     // a call names no site; Discord's are the ones cut
-                u.decoy(UInt64(dst) << 16 | UInt64(dport), addr)
+               Options.covers(sites, "discord.media"),     // a call names no site; Discord's are the ones cut
+               u.decoy(UInt64(dst) << 16 | UInt64(dport), addr) {
+                journal.add("\(Packets.text(dst)):\(dport)", .bypass)
             }
             p.withUnsafeBytes { b in
                 _ = Sockets.with(addr) { sendto(u.fd, b.baseAddress! + h + 8, end - h - 8, 0, $0, $1) }
@@ -201,13 +203,15 @@ final class Engine: @unchecked Sendable {
 
         private var decoyed: [UInt64: Int] = [:]
 
-        func decoy(_ peer: UInt64, _ addr: Data) {
+        /// Whether this is the first time for that peer.
+        func decoy(_ peer: UInt64, _ addr: Data) -> Bool {
             let round = decoyed[peer] ?? 0
-            if round >= Desync.decoyRounds || decoyed.count > 64 { return }
+            if round >= Desync.decoyRounds || decoyed.count > 64 { return false }
             decoyed[peer] = round + 1
             for _ in 0..<Desync.decoys {
                 _ = Sockets.with(addr) { sendto(fd, Desync.decoy, Desync.decoy.count, 0, $0, $1) }
             }
+            return round == 0
         }
 
         func ready() {
@@ -283,6 +287,10 @@ final class Engine: @unchecked Sendable {
         private var other: String?                     // what to try if this fails
         private var asked = 0.0
 
+        // For the log, where each connection appears once.
+        private var place: String
+        private var tls = false, told = false
+
         // app -> server
         private var rcvNxt: UInt32
         private var hello: Bytes? = []                 // first bytes, until they can be reshaped
@@ -304,6 +312,7 @@ final class Engine: @unchecked Sendable {
         init(_ e: Engine, _ key: Key, _ app: UInt32, _ isn: UInt32, _ mss: Int, _ scale: Int, _ fd: Int32) {
             self.e = e; self.key = key; self.app = app; self.isn = isn; self.mss = mss; self.scale = scale; self.fd = fd
             rcvNxt = isn &+ 1; sndUna = iss; sndNxt = iss
+            place = Packets.text(key.dst) + (key.dport == 443 ? "" : ":\(key.dport)")
         }
 
         private var outstanding: Int { Int(sndNxt &- sndUna) }
@@ -378,6 +387,11 @@ final class Engine: @unchecked Sendable {
             }
             trial = nil; other = nil
             return true
+        }
+
+        private func tell(_ end: Journal.End) {
+            if !told { e.journal.add(place, end) }
+            told = true
         }
 
         private func send(_ flags: Int, _ seq: UInt32, _ window: Int, options: Bytes = [], payload: ArraySlice<UInt8> = []) {
@@ -472,6 +486,8 @@ final class Engine: @unchecked Sendable {
             hello = nil
             if first.isEmpty { return }
             let name = Desync.sni(first)
+            if let name { place = name }
+            tls = Desync.recordLength(first) > 0
             let technique = Options.covers(e.sites, name) ? wanted : "none"
             attempt = technique
             if technique != "none", Desync.recordLength(first) > 0 {
@@ -518,9 +534,10 @@ final class Engine: @unchecked Sendable {
             let room = min(e.io.count, Engine.sendBuffer - downCount)
             if room <= 0 || serverEof { return }
             let n = recv(fd, &e.io, room, 0)
-            if n == 0 { if !retry() { serverEof = true } }
+            if n == 0 { if !retry() { serverEof = true; if hello == nil { tell(.fail) } } }
             else if n > 0 {
                 if trial != nil, !answered(e.io[0]), retry() { return }
+                if !told { tell(!tls ? .pass : e.io[0] != 0x16 ? .fail : attempt == "none" ? .pass : .bypass) }
                 down += e.io[..<n]; e.buffered += n
             }
             else if errno != EAGAIN && errno != EINTR { broken() }
@@ -570,8 +587,10 @@ final class Engine: @unchecked Sendable {
             }
         }
 
-        func abort() {
+        /// `told`: cut by us, which says nothing about the site.
+        func abort(told: Bool = false) {
             if gone { return }
+            if !told, !linked || hello == nil { tell(.fail) }
             send(Packets.rst | Packets.ack, open ? sndNxt : 0, 0)
             shut()
         }

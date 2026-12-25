@@ -23,6 +23,7 @@ object Packets {
 
     fun ip(s: String): Int = s.split(".").fold(0) { a, p -> (a shl 8) or p.toInt() }
     fun ipBytes(v: Int) = ByteArray(4).also { p32(it, 0, v) }
+    fun ipText(v: Int) = ipBytes(v).joinToString(".") { (it.toInt() and 255).toString() }
 
     private fun sum(b: ByteArray, from: Int, to: Int, start: Long = 0): Long {
         var s = start
