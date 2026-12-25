@@ -11,7 +11,7 @@ import struct
 import sys
 
 
-def run(log=print) -> int:
+def run(log=print, lite=False) -> int:
     failures = []
 
     def check(label, fn):
@@ -30,6 +30,29 @@ def run(log=print) -> int:
         from macos import desync, proxy, sysproxy, engine    # noqa: F401
         from macos import autotune_mac                       # noqa: F401
     check("modules import", imports)
+
+    # 1b. Lite swaps the Tk window for a web view and a menu-bar item. app.py
+    #     imports both lazily, so only this proves the bundle carries them.
+    def lite_ui():
+        import os
+        import pystray, webview                              # noqa: F401
+        from macos import autostart, menubar                 # noqa: F401
+        import webview.platforms.cocoa                       # noqa: F401
+        import ui
+        import config
+        for name in ("lite.html", "bridge.js", "logo.png"):
+            if not os.path.exists(os.path.join(ui.UI_DIR, name)):
+                raise AssertionError("ui/%s is not bundled" % name)
+        if getattr(sys, "frozen", False) and not config.IS_LITE:
+            raise AssertionError("the lite.edition marker is not bundled")
+        if autostart.path_is_temporary("/Applications/HenkerDPI Lite.app/x"):
+            raise AssertionError("/Applications was refused as a login item")
+        for path in ("/Volumes/HenkerDPI Lite/x",
+                     "/private/var/folders/a/T/AppTranslocation/B/d/x"):
+            if not autostart.path_is_temporary(path):
+                raise AssertionError("%s was accepted as a login item" % path)
+    if lite:
+        check("Lite window and menu bar", lite_ui)
 
     # 2. The Windows-only half must NOT be reachable, or the bundle is carrying
     #    a pydivert dependency it can never satisfy.
@@ -175,6 +198,43 @@ def run(log=print) -> int:
             raise AssertionError("a missing journal must read as empty")
     check("journal layouts", legacy_journal)
 
+    # 6c2. Starting over a journal left by a killed run must keep what it says
+    #      about known services and only add new ones: by then the live settings
+    #      are our own, and recording those would lose the user's for good.
+    def stale_journal():
+        from macos import sysproxy as sp
+        mine = {"auto": {"url": "http://corp/p.pac", "enabled": True}}
+        store = {"services": {"Wi-Fi": mine}, "env": {"HTTP_PROXY": "http://x"}}
+        written = []
+        saved = {n: getattr(sp, n) for n in (
+            "_read_journal", "_write_journal", "list_services", "read_state",
+            "run_privileged", "apply_env")}
+        try:
+            sp._read_journal = lambda: store
+            sp._write_journal = written.append
+            sp.list_services = lambda: ["Wi-Fi", "USB"]
+            sp.read_state = lambda s: {"new": s}
+            sp.run_privileged = lambda *a: (True, "")
+            sp.apply_env = lambda *a: None
+            if not sp.SystemProxy(log=lambda m: None).apply("http://127.0.0.1:1/p"):
+                raise AssertionError("apply failed")
+            # Cancelling the prompt must be the end of it: no second dialog.
+            prompts = []
+            sp.run_privileged = lambda *a: (prompts.append(1), (False, "cancelled"))[1]
+            proxy = sp.SystemProxy(log=lambda m: None)
+            if proxy.apply("http://127.0.0.1:1/p") or not proxy.revert():
+                raise AssertionError("a cancelled start was not left alone")
+            if len(prompts) != 1:
+                raise AssertionError("%d prompts for one Cancel" % len(prompts))
+            del written[1:]
+        finally:
+            for name, value in saved.items():
+                setattr(sp, name, value)
+        if written != [{"services": {"Wi-Fi": mine, "USB": {"new": "USB"}},
+                        "env": {"HTTP_PROXY": "http://x"}}]:
+            raise AssertionError("journal became %r" % (written,))
+    check("stale journal is kept", stale_journal)
+
     # 6d. Every variable published to the session must have a matching restore,
     #     or a run that ends leaves software pointed at a listener that is gone.
     def env_vars_symmetric():
@@ -199,6 +259,238 @@ def run(log=print) -> int:
         if not os.path.isdir(STATE_DIR):
             raise AssertionError("state dir was not created: %s" % STATE_DIR)
     check("state directory", state)
+
+    # 8. A server that refuses the reshaped handshake -- by an alert, by closing
+    #    or by a reset -- must get the app's own bytes next, and be left alone
+    #    from then on. An alert once passed for an answer, and tax-office and
+    #    bank sites did not open.
+    def refused_handshake():
+        import socket
+        import ssl
+        import threading
+        from macos.proxy import DesyncProxy
+        incoming, outgoing = ssl.MemoryBIO(), ssl.MemoryBIO()
+        tls = ssl.create_default_context().wrap_bio(
+            incoming, outgoing, server_hostname="bank.example")
+        try:
+            tls.do_handshake()
+        except ssl.SSLWantReadError:
+            pass
+        hello = outgoing.read()
+        for refusal in ("alert", "close", "reset"):
+            srv = socket.create_server(("127.0.0.1", 0))
+            seen = []
+
+            def serve():
+                while True:
+                    try:
+                        c, _ = srv.accept()
+                    except OSError:
+                        return
+                    data = c.recv(65536)
+                    seen.append(data)
+                    if data == hello:
+                        c.sendall(b"\x16\x03\x03\x00\x01\x02")
+                    elif refusal == "alert":
+                        c.sendall(b"\x15\x03\x03\x00\x02\x02\x2f")
+                    elif refusal == "reset":
+                        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                     struct.pack("ii", 1, 0))
+                    c.close()
+
+            threading.Thread(target=serve, daemon=True).start()
+            resolver = type("R", (), {
+                "resolve_all": lambda self, h, d=None: ["127.0.0.1"]})()
+            px = DesyncProxy(resolver, scope=lambda n: True, log=lambda m: None)
+            port = srv.getsockname()[1]
+            for expected in (2, 1):
+                del seen[:]
+                up, reply = px._open_upstream(
+                    "bank.example", port, hello,
+                    "none" if px._on_fallback_list("bank.example") else "tlsrec")
+                if up is not None:
+                    up.close()
+                if reply[:1] != b"\x16" or len(seen) != expected:
+                    raise AssertionError("%s: reply %r after %d connections"
+                                         % (refusal, reply[:7], len(seen)))
+            srv.close()
+    check("refused handshake is retried untouched", refused_handshake)
+
+    # 9. The listener is an open proxy to whoever reaches it: this Mac only.
+    #    Noise on it must cost that one connection, never the listener.
+    def listener():
+        import random
+        import socket
+        from config import MODE_ALL
+        from macos.proxy import DesyncProxy
+        resolver = type("R", (), {"resolve_all": lambda self, h, d=None: []})()
+        px = DesyncProxy(resolver, settings_snapshot=lambda: (MODE_ALL, set()),
+                         log=lambda m: None)
+        px.start()
+        try:
+            if px._server.getsockname()[0] != "127.0.0.1":
+                raise AssertionError("listening on %r" % (px._server.getsockname(),))
+            rnd = random.Random(1)
+            for start in (b"", b"\x05", b"\x05\x01\x00\x05\x01\x00\x03",
+                          b"GET ", b"CONNECT :", b"POST http://"):
+                for _ in range(20):
+                    with socket.create_connection(("127.0.0.1", px.port), 3) as s:
+                        s.sendall(start + rnd.randbytes(rnd.randrange(60)) + b"\r\n\r\n")
+            with socket.create_connection(("127.0.0.1", px.port), 3) as s:
+                s.sendall(b"GET /p.pac HTTP/1.1\r\n\r\n")
+                if b"200 OK" not in s.recv(64):
+                    raise AssertionError("no answer after noise")
+        finally:
+            px.stop()
+    check("listener is local and survives noise", listener)
+
+    # 9a. The live log says what happened to each connection, changing the method
+    #     asks for no password, and new sites reach the browsers.
+    def log_and_method():
+        import config
+        from macos import engine as mod
+        e = mod.BypassEngine(log_callback=lambda m: None)
+        px = mod.DesyncProxy(e._resolver, settings_snapshot=e._snapshot,
+                             log=lambda m: None, on_event=e._on_event)
+        answers = {"open.example": b"\x16\x03\x03", "dead.example": b""}
+        real, load = mod.autotune_mac.desync.connect_desynced, mod.load_settings
+        domains, own = mod.get_all_domains, ["a.example"]
+
+        class Sock:
+            def __init__(self, host): self.host = host
+            def settimeout(self, s): pass
+            def recv(self, n): return answers[self.host]
+            def close(self): pass
+        settings = {"mode": config.MODE_SELECTIVE}
+        published = []
+        try:
+            mod.autotune_mac.desync.connect_desynced = lambda host, *a, **k: Sock(host)
+            mod.load_settings = lambda: dict(settings)
+            mod.get_all_domains = lambda s=None: list(own)
+            px._open_upstream("open.example", 443, b"\x16", "tlsrec")
+            px._open_upstream("open.example", 443, b"\x16", "none")
+            px._open_upstream("dead.example", 443, b"\x16", "tlsrec")
+            got = [(h, a) for _, h, a in e.events]
+            if got != [("open.example", "bypass"), ("open.example", "pass"),
+                       ("dead.example", "fail")]:
+                raise AssertionError("log says %r" % (got,))
+            e._proxy = px
+            e._sysproxy = type("P", (), {"active": True, "apply":
+                               lambda self, *a: published.append(a) or True})()
+            e._settings = dict(settings)
+            e._publish(px)
+            mod.choose_method(settings, "disorder")
+            e.reload_settings()
+            if len(published) != 1 or not e._retune.is_set():
+                raise AssertionError("a new method published the PAC again")
+            e._apply_strategy()
+            if e.method != "disorder" or e.events[-1][1:] != ("disorder", "method"):
+                raise AssertionError("method is %r" % e.method)
+            own.append("b.example")
+            e.reload_settings()
+            if len(published) != 2:
+                raise AssertionError("a new site never reached the browsers")
+            mod.choose_method(settings, "")
+            if mod.chosen_method(settings):
+                raise AssertionError("automatic did not stick")
+        finally:
+            mod.autotune_mac.desync.connect_desynced = real
+            mod.load_settings, mod.get_all_domains = load, domains
+        names = config.site_names(" https://www.Roblox.com/home?x=1, wattpad.com;\n"
+                                  "roblox.com  a.b:443 localhost . ")
+        if names != ["roblox.com", "wattpad.com", "a.b"]:
+            raise AssertionError("names read as %r" % names)
+    check("log, method and own sites", log_and_method)
+
+    # 9b. Off means off: what was opened while on must not outlive it, and the
+    #     cut must not wait for the password prompt behind the restore.
+    def off_cuts():
+        import socket
+        import threading
+        from config import MODE_ALL
+        from macos.engine import BypassEngine
+        from macos.proxy import DesyncProxy
+        resolver = type("R", (), {"resolve_all": lambda self, h, d=None: ["127.0.0.1"]})()
+        with socket.create_server(("127.0.0.1", 0)) as far:
+            far.settimeout(5)
+            px = DesyncProxy(resolver, settings_snapshot=lambda: (MODE_ALL, set()),
+                             log=lambda m: None)
+            px.start()
+            app = socket.create_connection(("127.0.0.1", px.port), 5)
+            app.sendall(b"CONNECT 127.0.0.1:%d HTTP/1.1\r\n\r\n" % far.getsockname()[1])
+            app.recv(99)
+            app.sendall(b"hello")
+            site = far.accept()[0]
+            site.settimeout(5)
+            site.sendall(site.recv(9))
+            if app.recv(9) != b"hello":
+                raise AssertionError("the connection never worked")
+
+            def ended(sock):
+                try:
+                    return sock.recv(9) == b""
+                except ConnectionError:
+                    return True
+            at_prompt = []
+            engine = BypassEngine(log_callback=lambda m: None)
+            engine._proxy = px
+            engine._sysproxy = type("S", (), {"revert": lambda self: at_prompt.append(
+                (ended(app), ended(site))) or True})()
+            engine._cleanup()
+            if at_prompt != [(True, True)]:
+                raise AssertionError("still open at the password prompt: %r" % at_prompt)
+            app.close()
+            site.close()
+        for th in threading.enumerate():
+            if getattr(th, "_target", None) == px._serve:
+                th.join(3)
+        if px._open:
+            raise AssertionError("%d sockets left behind" % len(px._open))
+    check("off cuts open connections", off_cuts)
+
+    # 10. Text that reaches a root shell or the PAC must stay text.
+    def quoting():
+        import shlex
+        import subprocess
+        from config import MODE_ALL
+        from macos import sysproxy
+        from macos.proxy import DesyncProxy
+        evil = 'Wi-Fi"; echo pwned; \'$(id)\' `id` \\" & "x'
+        script = sysproxy._admin_applescript("printf %s " + shlex.quote(evil), 'a "b"')
+        script = script.split(" with prompt ")[0]      # the same text, without root
+        got = subprocess.run(["osascript", "-e", script], capture_output=True,
+                             text=True, timeout=20)
+        if got.stdout.rstrip("\n") != evil:
+            raise AssertionError("became %r %s" % (got.stdout, got.stderr))
+        px = DesyncProxy(type("R", (), {})(), log=lambda m: None,
+                         settings_snapshot=lambda: (MODE_ALL + "-not", {'a") + evil("'}))
+        if '"a\\") + evil(\\""' not in px.pac_script():
+            raise AssertionError("a domain broke out of its string in the PAC")
+    check("quoting", quoting)
+
+    # 11. Answers and handshakes come from the network: garbage may be refused,
+    #     but only in the ways the callers expect.
+    def hostile_input():
+        import random
+        import dnsq
+        import sni
+        from macos import desync
+        rnd = random.Random(1)
+        query = dnsq.wire_query("discord.com")
+        answer = (query[:6] + b"\0\1" + query[8:] +
+                  b"\xc0\x0c\0\1\0\1\0\0\0\x3c\0\4\1\2\3\4")
+        for _ in range(20000):
+            b = bytearray(rnd.choice((query, answer, b"\x16\x03\x01\0\x40" + bytes(64))))
+            for _ in range(rnd.randrange(6)):
+                b[rnd.randrange(len(b))] = rnd.randrange(256)
+            b = bytes(b[:rnd.randrange(len(b) + 1)])
+            sni.extract_sni(b)
+            desync.reframe_tls_records(b, rnd.randrange(80))
+            try:
+                dnsq.parse_answers(b)
+            except (ValueError, IndexError, struct.error):
+                pass
+    check("hostile input", hostile_input)
 
     if failures:
         log("\nFAILED: %s" % ", ".join(failures))

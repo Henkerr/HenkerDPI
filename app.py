@@ -12,9 +12,11 @@ import sys, os, json, socket, threading, subprocess, time, ctypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 if sys.platform == "darwin":
-    from macos.engine import BypassEngine, is_admin
+    from macos.engine import (BypassEngine, is_admin, METHODS, chosen_method,
+                              choose_method)
 else:
-    from main import BypassEngine, is_admin
+    from main import (BypassEngine, is_admin, METHODS, chosen_method,
+                      choose_method)
 import config
 import updater
 try:
@@ -25,6 +27,7 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI_SCRIPT = os.path.join(HERE, "ui.py")
 IPC_HOST, IPC_PORT = "127.0.0.1", 47654
+IS_MAC = sys.platform == "darwin"
 
 
 LOG_FILE = os.path.join(config.STATE_DIR, "engine.log")
@@ -85,11 +88,17 @@ class Core:
         self._gen = 0                     # bumps on every start/stop; a stale run loop exits
         self._wake = threading.Event()
         self.settings = config.load_settings()
+        self.own_sites = config.load_custom_domains()
         self._update_info = None          # set by the tray update watcher
         self._update_status = None        # None | "downloading" | "failed" — shown in the window banner
         self._icon = None                 # tray icon, so an IPC apply_update can stop it
 
-    def _run(self, gen, engine):
+    def _run(self, gen, engine, previous=None):
+        if IS_MAC and previous is not None:
+            # Off then straight back on: the old run may still be waiting on the
+            # password prompt that restores the proxy settings. Two runs sharing
+            # one journal would each undo the other, so let it finish first.
+            previous.join()
         quick_fails = 0
         while self._gen == gen:
             began = time.time()
@@ -98,6 +107,12 @@ class Core:
             except Exception as e:
                 engine_log("[!] engine: %s" % e)
             if self._gen != gen:
+                break
+            if IS_MAC:
+                # Each start on a Mac asks for the user's password, and the usual
+                # reason for ending up here is that they pressed Cancel. Retrying
+                # would put the dialog straight back in their face.
+                _notify(self, "notify_fail_mac")
                 break
             if time.time() - began >= ENGINE_HEALTHY_RUN:
                 quick_fails = 0
@@ -126,7 +141,8 @@ class Core:
                                    verbose=False)
         self.running = True
         self.started = time.time()
-        self.thread = threading.Thread(target=self._run, args=(self._gen, self.engine),
+        self.thread = threading.Thread(target=self._run,
+                                       args=(self._gen, self.engine, self.thread),
                                        daemon=True)
         self.thread.start()
 
@@ -146,26 +162,54 @@ class Core:
     def _save(self, reload=True):
         config.save_settings(self.settings)
         if reload and self.engine and self.running:
-            try:
-                self.engine.reload_settings()
-            except Exception:
-                pass
+            if IS_MAC:
+                # Re-publishing the PAC opens a password prompt; the window is
+                # waiting on this call and must not freeze behind it.
+                threading.Thread(target=self._reload, daemon=True).start()
+            else:
+                self._reload()
+
+    def _reload(self):
+        try:
+            self.engine.reload_settings()
+        except Exception:
+            pass
+
+    def _is_up(self):
+        """Protection is really on, not merely asked for.
+
+        On a Mac the two are apart for as long as the line is measured and the
+        password prompt is open, and the window must not claim "on" meanwhile.
+        """
+        return self.running and (not IS_MAC or bool(self.engine and self.engine.running))
 
     def state(self):
-        st = self.engine.stats if (self.engine and self.running) else {"bypassed": 0, "passed": 0}
+        up = self._is_up()
+        st = self.engine.stats if (self.engine and up) else {"bypassed": 0, "passed": 0}
+        since = (getattr(self.engine, "started_at", 0.0) or self.started) if up else 0
         s = self.settings
         dns = s.get("doh_provider", "cloudflare")
         return {
-            "running": self.running,
+            "running": up,
+            "starting": self.running and not up,
+            "platform": "mac" if IS_MAC else "win",
             "bypassed": st.get("bypassed", 0),
             "passed": st.get("passed", 0),
-            "uptime": int(time.time() - self.started) if self.running else 0,
+            "uptime": int(time.time() - since) if up else 0,
             "mode": s.get("mode", config.MODE_ALL),
             "dns": dns,
             "dns_name": config.DOH_PROVIDERS.get(dns, {}).get("name", "Cloudflare"),
             "dns_ip": config.DOH_PROVIDERS.get(dns, {}).get("ip", "1.1.1.1"),
             "dns_enabled": s.get("doh_enabled", True),
             "autostart": s.get("autostart", False),
+            "autostart_engine": s.get("autostart_engine", False),
+            "look": s.get("look", "dark"),
+            "methods": METHODS,
+            "method": chosen_method(s),    # "" means automatic
+            "method_now": self.engine.method if up else "",
+            "measuring": up and self.engine.measuring,
+            "groups": s.get("enabled_categories", []),
+            "own_sites": self.own_sites,
             "theme": "lite" if config.IS_LITE else "mevcut",   # one page per edition
             "edition": config.EDITION,
             "version": config.APP_VERSION,
@@ -174,6 +218,21 @@ class Core:
     def set_mode(self, m):        self.settings["mode"] = m; self._save()
     def set_dns(self, d):         self.settings["doh_provider"] = d; self._save()
     def set_dns_enabled(self, b): self.settings["doh_enabled"] = bool(b); self._save()
+    def set_look(self, look):
+        if look in ("dark", "light", "system"):
+            self.settings["look"] = look; self._save(reload=False)
+    def set_method(self, m):      choose_method(self.settings, m); self._save()
+    def measure(self):
+        if self._is_up():
+            self.engine.remeasure()
+    def set_groups(self, keys):
+        self.settings["enabled_categories"] = [k for k in config.CATEGORIES if k in keys]
+        self._save()
+    def set_own_sites(self, text):
+        self.own_sites = config.site_names(text)
+        config.save_custom_domains(self.own_sites)
+        self._save()
+        return self.own_sites
     def set_theme(self, tk):
         return                            # one page per edition; kept so old pages' calls are harmless
     def set_autostart(self, b):
@@ -182,19 +241,26 @@ class Core:
             return False                  # task could not be made: leave the switch off
         self.settings["autostart"] = b; self._save(reload=False)
         return True
+    def set_autostart_engine(self, b):
+        self.settings["autostart_engine"] = bool(b); self._save(reload=False)
 
     def get_log(self, n=20):
-        """Recent real ClientHello events (domain + bypass/pass) for the live log."""
-        ev = getattr(self.engine, "events", None) if (self.engine and self.running) else None
-        if not ev:
-            return []
+        """What happened to each connection, newest first; repeats become a count.
+
+        Kept in memory and gone once protection is off (see engine_log for why).
+        """
         out = []
-        for ts, host, act in list(ev)[-int(n or 20):]:
-            lt = time.localtime(ts)
-            out.append({"t": "%02d:%02d:%02d" % (lt.tm_hour, lt.tm_min, lt.tm_sec),
-                        "host": host, "act": act})
-        out.reverse()                 # newest first
-        return out
+        for ts, host, act in list(self.engine.events) if self.running else ():
+            if out and (out[-1]["host"], out[-1]["act"]) == (host, act):
+                out[-1]["n"] += 1
+            else:
+                out.append({"host": host, "act": act, "n": 1})
+            out[-1]["t"] = time.strftime("%H:%M:%S", time.localtime(ts))
+        return out[:-int(n or 20) - 1:-1]
+
+    def clear_log(self):
+        if self.engine:
+            self.engine.events.clear()
 
 
 # ---------------------------------------------------------------- IPC (localhost)
@@ -207,8 +273,15 @@ def _dispatch(core, msg):
     if m == "set_dns":          core.set_dns(*a); return None
     if m == "set_dns_enabled":  core.set_dns_enabled(*a); return None
     if m == "set_autostart":    return core.set_autostart(*a)
+    if m == "set_autostart_engine": core.set_autostart_engine(*a); return None
     if m == "set_theme":        core.set_theme(*a); return None
+    if m == "set_look":         core.set_look(*a); return None
+    if m == "set_method":       core.set_method(*a); return None
+    if m == "measure":          core.measure(); return None
+    if m == "set_groups":       core.set_groups(*a); return None
+    if m == "set_own_sites":    return core.set_own_sites(*a)
     if m == "get_log":          return core.get_log(*a)
+    if m == "clear_log":        core.clear_log(); return None
     if m == "get_update":       return _update_dict(core)
     if m == "check_update":     return _check_update_now(core)
     if m == "apply_update":     return _start_apply(core)
@@ -258,7 +331,10 @@ def show_ui():
     """Open the window process, or no-op if it is already up."""
     global _ui_proc
     if _ui_proc and _ui_proc.poll() is None:
-        return  # TODO: signal the running ui.py to focus its window
+        if IS_MAC:
+            from macos import menubar
+            menubar.on_main(menubar.activate, _ui_proc.pid)
+        return  # TODO: signal the running ui.py to focus its window (Windows)
     creationflags = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW
     # Frozen: there is no ui.py on disk to hand the interpreter — re-launch this
     # very exe with --ui so its main() runs the window instead of the core. In a
@@ -353,13 +429,42 @@ def run_tray(core, announce=False):
     icon = pystray.Icon("HenkerDPI", _tray_image(), "HenkerDPI", menu)
     _wire_updates(core, icon, lang)
     _wire_endsession(core, icon)
+    if IS_MAC:
+        _wire_menubar(core, icon)
 
     def setup(ic):
         ic.visible = True
+        if IS_MAC:
+            from macos import menubar
+            menubar.on_main(menubar.set_crisp_icon, ic, os.path.join(HERE, "icon.png"))
         if announce:
             threading.Thread(target=_announce, args=(core,), daemon=True).start()
 
     icon.run(setup=setup)
+    if IS_MAC and core.thread is not None:
+        # Quitting restores the user's proxy settings, which can sit behind a
+        # password prompt. Leaving now would abandon it half way.
+        core.thread.join(QUIT_RESTORE_TIMEOUT)
+
+
+# Longer than the 180 s macos/sysproxy.py gives the password prompt.
+QUIT_RESTORE_TIMEOUT = 200.0
+
+
+def _wire_menubar(core, icon):
+    """Mac only: open the window on re-launch, keep Start/Stop in the menu true."""
+    from macos import menubar
+    menubar.install_reopen_handler(show_ui)
+
+    def watch():
+        shown = core.running
+        while True:
+            time.sleep(1.0)
+            if core.running != shown:
+                shown = core.running
+                menubar.on_main(icon.update_menu)
+
+    threading.Thread(target=watch, daemon=True).start()
 
 
 _WM_ENDSESSION = 0x0016
@@ -552,7 +657,7 @@ def _apply_update(core, icon=None):
     updater.relaunch()
 
 
-# ---------------------------------------------------------------- autostart (Windows)
+# ---------------------------------------------------------------- autostart
 TASK_NAME = "HenkerDPI"
 LEGACY_TASKS = ("HenkerDPI_V2",)
 _CF = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -754,6 +859,9 @@ def sync_autostart_task(enabled):
     or the other of the two) are removed only after the new one is registered,
     so a failed registration never costs a working autostart.
     """
+    if IS_MAC:
+        from macos import autostart
+        return autostart.set_enabled(enabled)
     if os.name != "nt":
         return False
     me = _current_user()
@@ -806,7 +914,33 @@ def ensure_admin():
     sys.exit(0)
 
 
+_lock_file = None
+
+
+def _claim_instance_mac():
+    """True if this is the only HenkerDPI running for this user.
+
+    Same lock file as gui.py on purpose: the full app and Lite would otherwise
+    both rewrite the system proxy settings and restore each other's.
+    """
+    global _lock_file
+    import fcntl
+    handle = open(os.path.join(config.STATE_DIR, "henkerdpi.lock"), "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return False
+    _lock_file = handle
+    return True
+
+
 def main():
+    # CI runs this inside the built bundle, where there is no display or user.
+    if IS_MAC and "--selftest" in sys.argv:
+        from macos.selftest import run
+        sys.exit(run(lite=True))
+
     # Frozen re-launch as the window process: the core spawns this exe with --ui
     # (there is no ui.py on disk in a onefile build). The window talks to the
     # core over IPC and needs no admin of its own, so this runs before
@@ -832,6 +966,12 @@ def main():
                 print("HenkerDPI zaten çalışıyor — pencere açıldı."); return
             print("Önceki örnek yanıt vermiyor; devralınıyor.")
 
+    if IS_MAC and not _claim_instance_mac():
+        if _ipc_send({"m": "show_ui"}) is None:       # the full app holds the lock
+            subprocess.run(["osascript", "-e", 'display alert "HenkerDPI" message "%s"'
+                            % t("already_running")], capture_output=True)
+        return
+
     try:
         from doh import restore_dns_from_journal
         restore_dns_from_journal()
@@ -844,7 +984,7 @@ def main():
 
     core = Core()
     threading.Thread(target=ipc_server, args=(core,), daemon=True).start()
-    if os.name == "nt":
+    if os.name == "nt" or IS_MAC:
         threading.Thread(target=_sync_autostart_on_launch, args=(core,),
                          daemon=True).start()
 
@@ -853,11 +993,14 @@ def main():
     # the window. A PC without WebView2 (or a window that fails for any reason)
     # used to leave the engine off with nothing clickable — users saw "nothing
     # happens" and deleted the app. The window is an extra, not a requirement.
-    core.start()
+    # Not on a Mac: starting asks for the password there, so it waits for the
+    # button, or at login for the user's own "autostart_engine" choice.
+    if not IS_MAC or (boot and core.settings.get("autostart_engine")):
+        core.start()
     if not boot:
         show_ui()               # a launch by hand always opens the window
     _close_splash()
-    run_tray(core, announce=not boot)   # blocks on the main thread
+    run_tray(core, announce=not boot and not IS_MAC)   # blocks on the main thread
 
 
 if __name__ == "__main__":

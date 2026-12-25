@@ -1,0 +1,6 @@
+Local.xcconfig
+*.xcodeproj
+build/
+App/Info.plist
+Tunnel/Info.plist
+*.entitlements

@@ -11,6 +11,7 @@ whether this hostname is in scope, open the upstream connection with the
 measured desync applied to the first flush, then pipe bytes.
 """
 
+import json
 import socket
 import struct
 import threading
@@ -101,7 +102,7 @@ class DesyncProxy:
 
     def __init__(self, resolver, technique=lambda: "tlsrec",
                  scope=None, settings_snapshot=None, log=print,
-                 host="127.0.0.1", port=0):
+                 host="127.0.0.1", port=0, on_event=lambda host, act: None):
         self._resolver = resolver
         self._technique = technique
         # The PAC needs the mode and the domain list, the hot path needs only a
@@ -113,11 +114,14 @@ class DesyncProxy:
         # would require the answer we are asking for.
         self._direct_hosts = tuple(getattr(resolver, "servers", ())) or ()
         self._log = log
+        self._on_event = on_event         # (host, "bypass" | "pass" | "fail")
         self._host, self._want_port = host, port
         self._server = None
         self._thread = None
         self._stop = threading.Event()
         self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        self._open = set()                # both ends of every live connection
+        self._open_lock = threading.Lock()
         self._fallback = {}
         self._fallback_lock = threading.Lock()
         self.port = None
@@ -145,6 +149,24 @@ class DesyncProxy:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
+        # Off means off. The line only judges the handshake, so a connection
+        # that got through while we were on would keep a blocked site working
+        # for as long as the app holds it open.
+        with self._open_lock:
+            live = list(self._open)
+        for sock in live:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)      # wakes the thread that owns it
+            except OSError:
+                pass
+
+    def _track(self, sock) -> bool:
+        """Put a connection where stop() finds it. False: already stopped."""
+        with self._open_lock:
+            if self._stop.is_set():
+                return False
+            self._open.add(sock)
+            return True
 
     def _accept_loop(self):
         while not self._stop.is_set():
@@ -162,6 +184,8 @@ class DesyncProxy:
     def _serve(self, client):
         upstream = None
         try:
+            if not self._track(client):
+                return
             client.settimeout(IDLE_TIMEOUT)
             first = client.recv(1, socket.MSG_PEEK)
             if not first:
@@ -175,6 +199,8 @@ class DesyncProxy:
         except Exception as e:
             self._log("[!] proxy: %s" % e)
         finally:
+            with self._open_lock:
+                self._open -= {client, upstream}
             _close(client)
             _close(upstream)
             self._slots.release()
@@ -275,8 +301,9 @@ class DesyncProxy:
             decision = '  return "%s";' % self._proxy_directive()
         else:
             patterns = "".join(
-                '  if (dnsDomainIs(host, "%s") || host == "%s") return "%s";\n'
-                % (d if d.startswith(".") else "." + d, d,
+                '  if (dnsDomainIs(host, %s) || host == %s) return "%s";\n'
+                # A domain is typed by hand; json.dumps keeps it one JS string.
+                % (json.dumps(d if d.startswith(".") else "." + d), json.dumps(d),
                    self._proxy_directive())
                 for d in sorted(domains))
             decision = patterns + '  return "DIRECT";'
@@ -364,6 +391,11 @@ class DesyncProxy:
                 return False
             return True
 
+    def forget_fallbacks(self):
+        """Another technique is in use: give every host a chance with it."""
+        with self._fallback_lock:
+            self._fallback.clear()
+
     def _remember_fallback(self, name):
         with self._fallback_lock:
             self._fallback[name] = time.time() + FALLBACK_TTL
@@ -396,18 +428,24 @@ class DesyncProxy:
                     return sock, b""       # nothing sent, nothing to verify
                 sock.settimeout(FIRST_BYTE_TIMEOUT)
                 reply = sock.recv(PIPE_CHUNK)
-                if reply:
+                # A server that dislikes the new framing may say so in a TLS alert
+                # instead of closing: an answer, but not a working connection.
+                refused = first[:1] == b"\x16" and reply[:1] != b"\x16"
+                if reply and not (refused and attempt != attempts[-1]):
                     if attempt != technique:
                         self._log("[*] %s — reshaped handshake refused, sent "
                                   "untouched" % host)
                         self._remember_fallback(host)
                     self._count(attempt)
+                    self._on_event(host, "pass" if attempt == "none" else "bypass")
                     return sock, reply
-                last = OSError("server closed without replying")
+                last = OSError("server refused the handshake" if reply else
+                               "server closed without replying")
             except OSError as e:
                 last = e
             _close(sock)
         self.stats["failed"] += 1
+        self._on_event(host, "fail")
         self._log("[!] %s:%d — %s" % (host, port, last))
         return None, b""
 
@@ -438,6 +476,8 @@ class DesyncProxy:
         self.stats[key] += 1
 
     def _splice(self, client, upstream):
+        if not self._track(upstream):
+            return
         client.settimeout(None)
         upstream.settimeout(None)
         up = threading.Thread(target=_pipe, args=(client, upstream), daemon=True)

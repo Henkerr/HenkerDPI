@@ -1,0 +1,2 @@
+New log screen: see live which connections were unblocked, went out directly or failed.
+The log is kept only in memory and is erased when protection goes off.

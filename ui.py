@@ -16,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UI_DIR = os.path.join(HERE, "ui")
 ICON = os.path.join(HERE, "icon.ico")
 IPC = ("127.0.0.1", 47654)
+CHECK_TIMEOUT = 30              # an update check waits for GitHub
 
 # Frameless window size per page (content == window). Keep in sync with
 # THEME_SIZE in ui/bridge.js. The full edition has one page (mevcut), Lite has lite.
@@ -26,7 +27,7 @@ WIN = None
 
 
 def _call(method, *args):
-    s = socket.create_connection(IPC, timeout=4)
+    s = socket.create_connection(IPC, timeout=CHECK_TIMEOUT if method == "check_update" else 4)
     try:
         s.sendall((json.dumps({"m": method, "a": list(args)}) + "\n").encode("utf-8"))
         line = s.makefile("rb").readline()
@@ -49,9 +50,17 @@ class Api:
     def set_dns(self, d):         return _call("set_dns", d)
     def set_dns_enabled(self, b): return _call("set_dns_enabled", b)
     def set_autostart(self, b):   return _call("set_autostart", b)
+    def set_autostart_engine(self, b): return _call("set_autostart_engine", b)
     def set_theme(self, tk):      return _call("set_theme", tk)
+    def set_look(self, look):     return _call("set_look", look)
+    def set_method(self, m):      return _call("set_method", m)
+    def measure(self):            return _call("measure")
+    def set_groups(self, keys):   return _call("set_groups", keys)
+    def set_own_sites(self, text): return _call("set_own_sites", text)
     def get_log(self, n=20):      return _call("get_log", n)
+    def clear_log(self):          return _call("clear_log")
     def get_update(self):         return _call("get_update")
+    def check_update(self):       return _call("check_update")
     def apply_update(self):       return _call("apply_update")
 
     def win_minimize(self):
@@ -198,8 +207,20 @@ def _ensure_webview2():
     return False
 
 
+def _skip_reverse_dns():
+    """Mac: keep the page server from stalling before it listens.
+
+    http.server looks up the host name of 127.0.0.1 between bind() and listen().
+    Inside the .app that query can hang in mDNS (36 s measured), and the window
+    stays blank for all of it. Nothing here uses the name it returns.
+    """
+    if sys.platform == "darwin":
+        socket.getfqdn = lambda name="": name or "localhost"
+
+
 def main():
     global WIN
+    _skip_reverse_dns()
     if not _ensure_webview2():
         return
     theme = _saved_theme()

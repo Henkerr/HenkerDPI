@@ -7,6 +7,10 @@
 :root{--bg:#0a0b0f;--card:#13151b;--card2:#171a21;--border:#23262f;--accent:#4d8bff;--accent2:#7aa8ff;
   --accent-dim:#284a8f;--green:#4ade80;--fg:#f4f6f9;--fg2:#9aa0b0;--fg3:#6b7180;
   --font:"Segoe UI",-apple-system,system-ui,sans-serif}
+:root[data-look=light]{--bg:#f4f5f7;--card:#fff;--card2:#fff;--border:#dce0e6;--accent:#1f5fd6;--accent2:#1f5fd6;
+  --accent-dim:#a9c3f5;--green:#0b7f43;--fg:#14161a;--fg2:#5b6170;--fg3:#656b7a}
+:root[data-look=light] body{background:var(--bg)}
+:root[data-look=light] .orb .core{background:#fff;box-shadow:inset 0 2px 10px rgba(20,30,60,.08)}
 *{box-sizing:border-box;margin:0;padding:0}html,body{height:100%}
 body{background:radial-gradient(120% 90% at 50% -10%,#101528,#0a0b0f 62%);color:var(--fg);
   font-family:var(--font);-webkit-font-smoothing:antialiased;overflow:hidden;user-select:none;-webkit-user-select:none}
@@ -21,9 +25,6 @@ header .sp{flex:1}
 .badge{font-size:11px;font-weight:600;padding:5px 11px;border-radius:8px;transition:.2s}
 .badge.on{background:color-mix(in srgb,var(--green) 17%,transparent);color:var(--green)}
 .badge.off{background:var(--border);color:var(--fg3)}
-.ico{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;cursor:pointer;
-  background:var(--card);border:1px solid var(--border);color:var(--fg2)}
-.ico:hover{color:var(--fg);border-color:#333846}.ico svg{width:16px;height:16px}
 
 .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:0}
 .status{font-size:22px;font-weight:700;color:var(--fg2);transition:color .25s}
@@ -56,31 +57,9 @@ header .sp{flex:1}
 .tile .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3)}
 .tile .v{font-size:25px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
 .tile.b .v{color:var(--accent2)}
-.seg{display:flex;gap:4px;margin-top:11px;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:4px}
-.seg button{flex:1;font-family:inherit;font-size:13px;font-weight:600;padding:9px 0;border:none;border-radius:8px;cursor:pointer;background:transparent;color:var(--fg3)}
-.seg button.on{background:var(--accent);color:#04102a}
+#modeSeg{margin-top:11px}#modeSeg button{flex:1}
+.orb{border-radius:50%}
 .dnsline{text-align:center;font-size:11.5px;color:var(--fg3);margin-top:11px}.dnsline b{color:var(--accent)}
-
-/* ---- own settings overlay (blue) ---- */
-.mset{position:fixed;inset:0;z-index:50;display:none;background:rgba(6,8,14,.66);backdrop-filter:blur(3px);
-  -webkit-backdrop-filter:blur(3px);padding:14px;place-items:center}
-.mset.open{display:grid}
-.mset-card{width:100%;max-width:340px;max-height:94vh;overflow:auto;background:radial-gradient(120% 80% at 50% 0%,#141826,#0c0e15);
-  border:1px solid var(--border);border-radius:16px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.mset-hd{display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:600}
-.mset-hd .x{cursor:pointer;color:var(--fg2);border:1px solid var(--border);background:var(--card);border-radius:8px;width:30px;height:30px;display:grid;place-items:center;font-size:13px}
-.mset-grp{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg3);margin:15px 0 8px}
-.mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid #1a1d26}
-.mrow .l{font-size:13px;font-weight:600;color:#e7ebf2}
-.mrow .l small{display:block;font-size:11px;color:var(--fg3);font-weight:400;margin-top:1px}
-.mchip{display:inline-flex;gap:4px;background:#0d0f16;border:1px solid var(--border);border-radius:9px;padding:3px}
-.mchip span{font-size:11px;padding:5px 10px;border-radius:6px;color:var(--fg3);font-weight:600;cursor:pointer}
-.mchip .on{background:var(--accent);color:#04102a}
-.mmenu{color:var(--accent);font-size:14px;font-weight:600;cursor:pointer}
-.msw{width:42px;height:24px;border-radius:99px;background:#23262f;position:relative;cursor:pointer;flex:none;transition:.15s}
-.msw.on{background:var(--accent)}
-.msw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s}
-.msw.on::after{transform:translateX(18px)}
 </style>
 </head>
 <body>
@@ -89,7 +68,8 @@ header .sp{flex:1}
     <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></span>
     <span class="brand">HENKER<b>DPI</b></span><span class="sp"></span>
     <span class="badge off" id="badge">Çevrimdışı</span>
-    <button class="ico" id="gear" title="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M19.1 4.9l-1.5 1.5M6.4 17.6l-1.5 1.5"/></svg></button>
+    <button class="hdpi-ico" id="logs" title="Kayıtlar" aria-label="Kayıtlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+    <button class="hdpi-ico" id="gear" title="Ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.5 1.5M17.6 17.6l1.5 1.5M19.1 4.9l-1.5 1.5M6.4 17.6l-1.5 1.5"/></svg></button>
   </header>
 
   <section class="hero">
@@ -110,27 +90,13 @@ header .sp{flex:1}
     <div class="tile b"><div class="k">Bypass</div><div class="v" id="bypass">0</div></div>
     <div class="tile"><div class="k">Süre</div><div class="v" id="sure">—</div></div>
   </div>
-  <div class="seg" id="modeSeg"><button data-mode="all">Tümü</button><button data-mode="selective">Seçili</button></div>
+  <div class="hdpi-seg" id="modeSeg"><button data-mode="all">Tümü</button><button data-mode="selective">Seçili</button></div>
   <div class="dnsline">DNS <b id="dnsName">Cloudflare</b></div>
 </div>
-
-<div class="mset" id="mset"><div class="mset-card">
-  <div class="mset-hd"><span>Ayarlar</span><button class="x" id="msetClose">&times;</button></div>
-  <div class="mset-grp">Ağ</div>
-  <div class="mrow"><div class="l">Bypass Modu<small id="mModeSub">Tüm siteler</small></div><div class="mchip" id="mMode"><span class="on">Tümü</span><span>Seçili</span></div></div>
-  <div class="mrow"><div class="l">DNS<small>Güvenli çözümleyici</small></div><div class="mmenu" id="mDns">Cloudflare</div></div>
-  <div class="mrow"><div class="l">Güvenli DNS<small>Şifreli DNS</small></div><div class="msw" id="mSwDns"></div></div>
-  <div class="mset-grp">Sistem</div>
-  <div class="mrow"><div class="l">Açılışta başlat<small>Windows ile</small></div><div class="msw" id="mSwAuto"></div></div>
-  <div class="mset-grp">Güncelleme</div>
-  <div class="mrow"><div class="l">Sürüm<small id="mVer">—</small></div><div class="mmenu" id="mChk">Denetle</div></div>
-  <div id="mUpdMsg"></div>
-</div></div>
 
 <script src="bridge.js"></script>
 <script>
 const $=id=>document.getElementById(id), p2=n=>String(n).padStart(2,"0"), fmt=n=>Number(n).toLocaleString("tr-TR");
-function setTxt(el,t){for(const n of el.childNodes){if(n.nodeType===3&&n.nodeValue.trim()){n.nodeValue=t;return;}}el.appendChild(document.createTextNode(t));}
 
 /* ---- live traffic canvas (real throughput) ---- */
 const graph=HDPI.makeGraph($("spark"), "#4d8bff", "77,139,255");
@@ -149,27 +115,14 @@ function render(s){
   $("dnsName").textContent=s.dns_name||"Cloudflare";
   let rate=0; if(on){ const tot=(s.bypassed||0)+(s.passed||0); rate=Math.max(0,tot-lastTot); lastTot=tot; } else lastTot=0;
   graph.sample(on?rate:0);
-  // settings mirror
-  $("mMode").querySelectorAll("span").forEach(sp=>sp.classList.toggle("on",(sp.textContent.trim()==="Tümü")===(s.mode==="all")));
-  $("mModeSub").textContent=s.mode==="all"?"Tüm siteler":"Seçili kategoriler";
-  setTxt($("mDns"), s.dns_name||"Cloudflare");
-  $("mSwDns").classList.toggle("on",!!s.dns_enabled);
-  $("mSwAuto").classList.toggle("on",!!s.autostart);
 }
 const P=HDPI.poll(render);
 async function toggle(){ await HDPI.toggle(); P.tick(); }
 $("orb").addEventListener("click",toggle);
 $("orb").addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();toggle();}});
-const cycleMode=async e=>{const b=e.target.closest("[data-mode],span");if(!b)return;const all=(b.dataset.mode||b.textContent.trim())==="all"||b.textContent.trim()==="Tümü";await HDPI.setMode(all?"all":"selective");P.tick();};
-$("modeSeg").addEventListener("click",cycleMode);
-$("mMode").addEventListener("click",cycleMode);
-$("mDns").addEventListener("click",async()=>{const D=HDPI.DNS,s=await HDPI.getState();const i=D.findIndex(d=>d[1]===s.dns_name);await HDPI.setDns(D[(i+1)%D.length][0]);P.tick();});
-$("mSwDns").addEventListener("click",async()=>{const s=await HDPI.getState();await HDPI.setDnsEnabled(!s.dns_enabled);P.tick();});
-$("mSwAuto").addEventListener("click",async()=>{const s=await HDPI.getState();await HDPI.setAutostart(!s.autostart);P.tick();});
-$("gear").addEventListener("click",()=>$("mset").classList.add("open"));
-HDPI.mountUpdate($("mVer"),$("mChk"),$("mUpdMsg"));
-$("msetClose").addEventListener("click",()=>$("mset").classList.remove("open"));
-$("mset").addEventListener("click",e=>{if(e.target.id==="mset")e.target.classList.remove("open");});
+$("modeSeg").addEventListener("click",async e=>{const b=e.target.closest("[data-mode]");if(!b)return;await HDPI.setMode(b.dataset.mode);P.tick();});
+$("gear").addEventListener("click",HDPI.openSettings);
+$("logs").addEventListener("click",HDPI.openLog);
 </script>
 </body>
 </html>

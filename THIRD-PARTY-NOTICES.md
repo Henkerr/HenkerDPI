@@ -40,6 +40,8 @@ Python bindings for WinDivert.
 | customtkinter | MIT | https://github.com/TomSchimansky/CustomTkinter |
 | Pillow | MIT-CMU | https://github.com/python-pillow/Pillow |
 | pystray | LGPL v3 / GPL v3 | https://github.com/moses-palmer/pystray |
+| pywebview | BSD-3-Clause | https://github.com/r0x0r/pywebview |
+| PyObjC (macOS Lite) | MIT | https://github.com/ronaldoussoren/pyobjc |
 
 pystray is used unmodified and imported as a normal Python package; its LGPL v3 /
 GPL v3 texts are in [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) and

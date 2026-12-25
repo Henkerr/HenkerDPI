@@ -338,6 +338,15 @@ def restore_env(saved: dict) -> None:
             _launchctl("unsetenv", name)
 
 
+def _admin_applescript(script: str, prompt: str) -> str:
+    """osascript takes both texts as AppleScript string literals, so each has to
+    survive one round of AppleScript quoting."""
+    script, prompt = (t.replace("\\", "\\\\").replace('"', '\\"')
+                      for t in (script, prompt))
+    return ('do shell script "%s" with prompt "%s" '
+            'with administrator privileges' % (script, prompt))
+
+
 def run_privileged(script: str, prompt: str) -> tuple:
     """Run a shell script as root, asking the user once via the macOS dialog.
 
@@ -350,12 +359,8 @@ def run_privileged(script: str, prompt: str) -> tuple:
         if os.geteuid() == 0:
             done = _run(["/bin/sh", "-c", script], timeout=90)
             return done.returncode == 0, (done.stderr or "").strip()
-        # osascript takes the script as an AppleScript string literal, so the
-        # shell text has to survive one round of AppleScript quoting.
-        literal = script.replace("\\", "\\\\").replace('"', '\\"')
-        applescript = ('do shell script "%s" with prompt "%s" '
-                       'with administrator privileges' % (literal, prompt))
-        done = _run(["osascript", "-e", applescript], timeout=180)
+        done = _run(["osascript", "-e", _admin_applescript(script, prompt)],
+                    timeout=180)
         if done.returncode != 0:
             err = (done.stderr or "").strip()
             if "-128" in err:              # the user pressed Cancel
@@ -374,6 +379,7 @@ class SystemProxy:
     def __init__(self, log=print):
         self._log = log
         self.active = False
+        self._declined = False
 
     def restore_from_journal(self) -> bool:
         """Undo a configuration left behind by a run that did not exit cleanly."""
@@ -409,11 +415,21 @@ class SystemProxy:
         # category toggle, and by then snapshot() reads back our own PAC — a
         # second write would record HenkerDPI's configuration as the user's
         # original settings and every later restore would faithfully reinstall
-        # it, losing their real proxy and bypass list for good. An existing
-        # journal is likewise left alone: if a restore failed at startup it
-        # still holds the only copy of the true pre-HenkerDPI state.
+        # it, losing their real proxy and bypass list for good.
         wrote_journal = False
-        if not self.active and not _read_journal():
+        existing = None if self.active else _read_journal()
+        if existing:
+            # Left by a run that was killed. It stays the record of what the user
+            # had; only services it has never seen (a new adapter) are added.
+            known, env = _split_journal(existing)
+            added = {s: read_state(s) for s in services if s not in known}
+            if added:
+                try:
+                    _write_journal({"services": {**known, **added}, "env": env})
+                except OSError as e:
+                    self._log("[!] Yedek yazilamadi, degisiklik yapilmadi: %s" % e)
+                    return False
+        elif not self.active:
             try:
                 _write_journal({"services": snapshot(),
                                 "env": env_snapshot()})
@@ -429,6 +445,7 @@ class SystemProxy:
         if not ok:
             if wrote_journal:
                 clear_journal()
+            self._declined = err == "cancelled"
             self._log("[!] Proxy ayarlanamadi: %s"
                       % ("izin verilmedi" if err == "cancelled" else err))
             return False
@@ -447,6 +464,10 @@ class SystemProxy:
 
     def revert(self) -> bool:
         if not self.active:
+            if self._declined:
+                # They just pressed Cancel and nothing was changed. Asking again,
+                # to tidy up after an older run, can wait for the next start.
+                return True
             # Even so, a journal may exist from a crash earlier in this run.
             return self.restore_from_journal()
         saved = _read_journal()

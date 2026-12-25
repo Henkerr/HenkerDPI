@@ -1,6 +1,6 @@
 """
 HenkerDPI - Modern GUI
-Features: Mode selector (All/Selective), category toggles, Secure DNS switch, 4 themes
+Features: Mode selector (All/Selective), category toggles, Secure DNS switch, 5 themes
 """
 
 import customtkinter as ctk
@@ -23,12 +23,14 @@ if IS_MAC:
     # Same interface, different machinery: a local desync proxy instead of a
     # packet-level filter, because macOS has no WinDivert. The macOS build
     # never repoints system DNS, so there is no DNS journal to replay either.
-    from macos.engine import BypassEngine, is_admin
+    from macos.engine import (BypassEngine, is_admin, METHODS, chosen_method,
+                              choose_method)
 
     def restore_dns_from_journal(log=print):
         return False
 else:
-    from main import BypassEngine, is_admin
+    from main import (BypassEngine, is_admin, METHODS, chosen_method,
+                      choose_method)
     from doh import restore_dns_from_journal
 from lang import LANGUAGES, load_lang_pref, save_lang_pref, t
 from config import (
@@ -58,7 +60,6 @@ if IS_MAC:
     # _create_tray_mac); this flag governs the pystray path only.
     HAS_TRAY = False
 
-ctk.set_appearance_mode("dark")
 
 SERVICE_NAME = "HenkerDPI"
 # How long quitting waits for the engine thread to undo its system changes.
@@ -136,7 +137,7 @@ THEMES = {
         "bg": "#0a0b0d", "card": "#141518", "border": "#24262b",
         "accent": "#4d8bff", "accent_dim": "#294a99",
         "secondary": "#38bdf8", "tertiary": "#6ea3ff",
-        "fg": "#f4f6f9", "fg2": "#9499a6", "fg3": "#6d7280",
+        "fg": "#f4f6f9", "fg2": "#9499a6", "fg3": "#868b98",
         "glow_active": (77, 139, 255), "glow_hover": (48, 108, 224),
         "ring_hover": (130, 175, 255),
     },
@@ -145,7 +146,7 @@ THEMES = {
         "bg": "#0a0a0f", "card": "#14141f", "border": "#26263a",
         "accent": "#6d6af2", "accent_dim": "#3a3499",
         "secondary": "#8b87ff", "tertiary": "#5b78f0",
-        "fg": "#f6f7fb", "fg2": "#aaacbe", "fg3": "#72748c",
+        "fg": "#f6f7fb", "fg2": "#aaacbe", "fg3": "#8688a0",
         "glow_active": (109, 106, 242), "glow_hover": (88, 82, 214),
         "ring_hover": (150, 148, 255),
     },
@@ -154,7 +155,7 @@ THEMES = {
         "bg": "#070b0e", "card": "#0e161a", "border": "#1e2c33",
         "accent": "#2dd4bf", "accent_dim": "#0f766e",
         "secondary": "#38cfe0", "tertiary": "#5eead4",
-        "fg": "#eef5f5", "fg2": "#8fa5aa", "fg3": "#5f767b",
+        "fg": "#eef5f5", "fg2": "#8fa5aa", "fg3": "#788f94",
         "glow_active": (45, 212, 191), "glow_hover": (24, 180, 164),
         "ring_hover": (124, 237, 222),
     },
@@ -166,6 +167,15 @@ THEMES = {
         "fg": "#f7f3ea", "fg2": "#a39a86", "fg3": "#8b8271",
         "glow_active": (232, 178, 90), "glow_hover": (196, 142, 62),
         "ring_hover": (246, 206, 140),
+    },
+    "light": {
+        "name": "Light", "mode": "light", "green": "#0b7f43", "red": "#c42b2b",
+        "bg": "#f4f5f7", "card": "#ffffff", "border": "#dce0e6",
+        "accent": "#1f5fd6", "accent_dim": "#17479f", "on": "#ffffff",
+        "secondary": "#0b7f43", "tertiary": "#1f5fd6",
+        "fg": "#14161a", "fg2": "#4a505e", "fg3": "#656b7a",
+        "glow_active": (31, 95, 214), "glow_hover": (90, 140, 230),
+        "ring_hover": (31, 95, 214),
     },
 }
 
@@ -219,6 +229,131 @@ def _lerp_color(c1, c2, t):
     return tuple(int(_lerp(a, b, t)) for a, b in zip(c1, c2))
 
 
+# Every control shares one height, one radius and the colours below. The window
+# is built from _look() and repainted from it on a theme change, so a widget
+# cannot keep the previous theme's colours.
+CTL_H = 32
+CTL_R = 8
+
+
+def _mix(a, b, t):
+    return "#%02x%02x%02x" % _lerp_color(_hex_to_rgb(a), _hex_to_rgb(b), t)
+
+
+def _look(th):
+    """Widget options per role, derived from one palette."""
+    card, fg, fg2, fg3 = th["card"], th["fg"], th["fg2"], th["fg3"]
+    accent, dim = th["accent"], th["accent_dim"]
+    on = th.get("on", th["bg"])             # readable text on the accent fill
+    field, hover = _mix(card, fg, .05), _mix(card, fg, .10)
+    line, track = _mix(card, fg, .17), _mix(card, fg, .36)
+    # The hover moves away from the text colour, so contrast only grows.
+    press = _mix(accent, "#000000" if on == "#ffffff" else "#ffffff", .16)
+    return {
+        "page": dict(fg_color=th["bg"], scrollbar_button_color=track,
+                     scrollbar_button_hover_color=fg3),
+        "header": dict(fg_color=card),
+        "card": dict(fg_color=card, border_color=th["border"]),
+        "strong": dict(text_color=fg),
+        "title": dict(text_color=fg2),
+        "note": dict(text_color=fg3),
+        "brand": dict(text_color=accent),
+        "rule": dict(fg_color=dim),
+        "primary": dict(fg_color=accent, hover_color=press, text_color=on,
+                        text_color_disabled=on),
+        "secondary": dict(fg_color=field, hover_color=hover, border_color=line,
+                          text_color=fg, text_color_disabled=fg3),
+        "ghost": dict(fg_color="transparent", hover_color=hover, text_color=fg2),
+        "track": dict(fg_color=field, border_color=line),
+        "seg_on": dict(fg_color=accent, hover_color=accent, text_color=on),
+        "seg_off": dict(fg_color="transparent", hover_color=hover, text_color=fg2),
+        "menu": dict(fg_color=field, button_color=field, button_hover_color=hover,
+                     border_color=line, arrow_color=fg3, text_color=fg,
+                     text_color_disabled=fg3, dropdown_fg_color=card,
+                     dropdown_hover_color=hover, dropdown_text_color=fg),
+        "switch": dict(fg_color=track, progress_color=accent, button_color="#ffffff",
+                       text_color=fg, text_color_disabled=fg3),
+        "entry": dict(fg_color=field, border_color=line, text_color=fg,
+                      placeholder_text_color=fg3),
+        "badge_off": dict(fg_color=field, text_color=fg3),
+        "badge_on": dict(fg_color=field, text_color=th.get("green", GREEN)),
+        "bar_btn": dict(text_color=dim, text_color_disabled=dim),
+        "bar_ghost": dict(hover_color=_mix(dim, "#000000", .25)),
+        "stat_bypass": dict(fg_color=th["secondary"]),
+        "stat_uptime": dict(fg_color=th["tertiary"]),
+        "num_bypass": dict(text_color=th["secondary"]),
+        "num_uptime": dict(text_color=th["tertiary"]),
+        "power": dict(bg=card),
+        "log": dict(bg=card, fg=fg2, insertbackground=fg, selectbackground=dim,
+                    selectforeground="#ffffff"),
+    }
+
+
+class _Menu(ctk.CTkOptionMenu):
+    """Option menu as one bordered surface with a small muted chevron; the stock
+    one has no border and always ends in a separately coloured block."""
+    _line = _arrow = "#808080"
+
+    def configure(self, require_redraw=False, **kw):
+        self._line = kw.pop("border_color", self._line)
+        self._arrow = kw.pop("arrow_color", self._arrow)
+        super().configure(require_redraw=require_redraw, **kw)
+
+    def _draw(self, no_color_updates=False):
+        super()._draw(no_color_updates)
+        px, w, h = self._apply_widget_scaling, self._current_width, self._current_height
+        self._draw_engine.draw_rounded_rect_with_border_vertical_split(
+            px(w), px(h), px(self._corner_radius), max(1, px(1)), px(w - h))
+        self._draw_engine.draw_dropdown_arrow(px(w - h / 2), px(h / 2), px(h / 4))
+        self._canvas.itemconfig("border_parts", outline=self._line, fill=self._line)
+        self._canvas.itemconfig("dropdown_arrow", fill=self._arrow)
+        if self._canvas.type("dropdown_arrow") == "line":
+            self._canvas.itemconfig("dropdown_arrow", width=max(1, px(1.5)))
+        self._surface(self._fg_color)
+
+    def _surface(self, color):
+        color = self._apply_appearance_mode(color)
+        self._canvas.itemconfig("inner_parts", outline=color, fill=color)
+        self._text_label.configure(bg=color)
+
+    def _on_enter(self, event=0):
+        super()._on_enter(event)
+        self._surface(self._button_hover_color)
+
+    def _on_leave(self, event=0):
+        super()._on_leave(event)
+        self._surface(self._fg_color)
+
+
+class _Switch(ctk.CTkSwitch):
+    """Switch with the thumb inside the track. The stock thumb is as tall as the
+    widget, so a white one would vanish on a white card."""
+
+    def __init__(self, *args, **kw):
+        super().__init__(*args, height=CTL_H, switch_width=36, switch_height=20,
+                         corner_radius=10, border_width=0, button_length=0,
+                         hover=False, **kw)
+
+    def _draw(self, no_color_updates=False):
+        super()._draw(no_color_updates)
+        c, px = self._canvas, self._apply_widget_scaling
+        on = self._check_state is True
+        track = self._apply_appearance_mode(
+            self._progress_color if on else self._fg_color)
+        thumb = self._apply_appearance_mode(self._button_color)
+        for tag in ("inner_parts", "progress_parts"):
+            c.itemconfig(tag, outline=track, fill=track)
+        c.itemconfig("slider_parts", state="hidden")
+        x, y, r = round(px(26 if on else 10)), round(px(10)), round(px(7))
+        c.delete("thumb")
+        if self._draw_engine.preferred_drawing_method == "font_shapes":
+            for angle in (0, 180):          # Windows: the smooth-edged circle
+                c.create_aa_circle(x, y, r, angle=angle, tags="thumb", fill=thumb)
+        else:
+            c.create_line(x, y, x, y, width=2 * r, capstyle="round", tags="thumb",
+                          fill=thumb)
+
+
 def _make_power_button(size, active, hover=0.0, theme_key="phantom"):
     """Power button with themed glow animation."""
     th = THEMES[theme_key]
@@ -235,7 +370,8 @@ def _make_power_button(size, active, hover=0.0, theme_key="phantom"):
     border_rgb = _hex_to_rgb(th["border"])
     card_rgb = _hex_to_rgb(th["card"])
     icon_bright = tuple(min(c + 60, 255) for c in accent_rgb)
-    inner_active = (accent_rgb[0] // 12, accent_rgb[1] // 12, accent_rgb[2] // 12)
+    light = th.get("mode") == "light"
+    inner_active = card_rgb if light else (accent_rgb[0] // 12, accent_rgb[1] // 12, accent_rgb[2] // 12)
     inner_dim = card_rgb
     inner_dim_hover = tuple(min(c + 10, 255) for c in card_rgb)
 
@@ -256,7 +392,7 @@ def _make_power_button(size, active, hover=0.0, theme_key="phantom"):
         glow_col = (*gh, int(_lerp(24, 82, hover)))
         icon_base = _lerp_color(tuple(min(c + 22, 255) for c in border_rgb),
                                 accent_rgb, 0.30)
-        icon_col = _lerp_color((*icon_base, 225), (255, 255, 255, 255), hover)
+        icon_col = _lerp_color((*icon_base, 225), (*accent_rgb, 255) if light else (255, 255, 255, 255), hover)
         inner_col = _lerp_color((*inner_dim, 255), (*inner_dim_hover, 255), hover)
 
     # Hero glow: a big soft ambient bloom PLUS a tighter bright core, so the card
@@ -313,6 +449,7 @@ class HenkerDPIApp(ctk.CTk):
 
         self._lang = load_lang_pref()
         self._theme = _load_theme()
+        ctk.set_appearance_mode(THEMES[self._theme].get("mode", "dark"))
         self._settings = load_settings()
 
         self.title("HenkerDPI")
@@ -354,6 +491,8 @@ class HenkerDPIApp(ctk.CTk):
         self._pulse_i = 0
         self._render_power_frames()
         self._theme_dots = []
+        self._painted = []              # (widget, role in _look), parents first
+        self._focused_entry = None
         self._update_info = None
         self._update_busy = False
         self._update_retried = False
@@ -441,11 +580,18 @@ class HenkerDPIApp(ctk.CTk):
         self._img_on = self._frames_on[0]
 
     def _render_power_frames_async(self):
-        theme_key = self._theme
-        def _worker():
-            frames = self._render_pil_frames()
-            self.after(0, lambda: self._on_async_render_done(theme_key, *frames))
-        threading.Thread(target=_worker, daemon=True).start()
+        theme_key, done = self._theme, []
+        threading.Thread(target=lambda: done.append(self._render_pil_frames()),
+                         daemon=True).start()
+
+        # Collected from the UI thread: with Tcl 9 an after() called on a worker
+        # thread is silently lost, and the button kept the old theme's look.
+        def _collect():
+            if done:
+                self._on_async_render_done(theme_key, *done[0])
+            elif self._theme == theme_key:
+                self.after(40, _collect)
+        _collect()
 
     def _on_async_render_done(self, theme_key, pil_off, pil_on, pil_pulse):
         if self._theme != theme_key:
@@ -504,96 +650,148 @@ class HenkerDPIApp(ctk.CTk):
                 self.after(ms, _step, i + 1)
         _step(1)
 
+    def _paint(self, widget, role):
+        """Colour a widget by its role now and on every later theme change."""
+        self._painted.append((widget, role))
+        widget.configure(**_look(THEMES[self._theme])[role])
+        return widget
+
+    def _card(self, master, radius=10):
+        return self._paint(ctk.CTkFrame(master, corner_radius=radius,
+                                        border_width=1), "card")
+
+    def _entry(self, master, **kw):
+        entry = self._paint(ctk.CTkEntry(
+            master, height=CTL_H, corner_radius=CTL_R, border_width=1,
+            font=ctk.CTkFont(FONT, 12), **kw), "entry")
+        entry.bind("<FocusIn>", lambda e: self._focus_entry(entry))
+        entry.bind("<FocusOut>", lambda e: self._focus_entry(None))
+        return entry
+
+    def _focus_entry(self, entry):
+        """Accent border on the entry being typed in, plain on the other."""
+        look = _look(THEMES[self._theme])
+        self._focused_entry = entry
+        for e in (self._domain_entry, self._log_search):
+            e.configure(border_color=look["primary" if e is entry else "entry"][
+                "fg_color" if e is entry else "border_color"])
+
+    def _menu(self, master, width, **kw):
+        return self._paint(_Menu(
+            master, width=width, height=CTL_H, corner_radius=CTL_R,
+            font=ctk.CTkFont(FONT, 12), dropdown_font=ctk.CTkFont(FONT, 12),
+            **kw), "menu")
+
+    def _segments(self, master, items, command, active):
+        """Neutral track with one accent pill. Returns (track, {key: button})."""
+        track = self._paint(ctk.CTkFrame(master, corner_radius=CTL_R,
+                                         border_width=1), "track")
+        btns = {}
+        for i, (key, label_key) in enumerate(items):
+            btn = ctk.CTkButton(
+                track, text=t(label_key, self._lang), width=50, height=CTL_H - 6,
+                font=ctk.CTkFont(FONT, 12, "bold"), corner_radius=6,
+                command=lambda k=key: command(k))
+            btn.pack(side="left", expand=True, fill="x", pady=3,
+                     padx=(0 if i else 3, 3))
+            btns[key] = btn
+        self._paint_segments(btns, active)
+        return track, btns
+
+    def _paint_segments(self, btns, active):
+        look = _look(THEMES[self._theme])
+        for key, btn in btns.items():
+            btn.configure(**look["seg_on" if key == active else "seg_off"])
+
+    def _paint_badge(self):
+        self._badge.configure(
+            **_look(THEMES[self._theme])["badge_on" if self._running else "badge_off"])
+
     def _build_ui(self):
-        th = THEMES[self._theme]
 
         # === Scrollable Main ===
-        self._scroll = ctk.CTkScrollableFrame(self, fg_color="transparent")
+        self._scroll = self._paint(ctk.CTkScrollableFrame(self, corner_radius=0), "page")
         self._scroll.pack(fill="both", expand=True)
 
         # === Header ===
-        self._header = ctk.CTkFrame(self._scroll, fg_color=th["card"], corner_radius=0, height=40)
+        self._header = self._paint(
+            ctk.CTkFrame(self._scroll, corner_radius=0, height=48), "header")
         self._header.pack(fill="x")
         self._header.pack_propagate(False)
 
-        self._henker_label = ctk.CTkLabel(self._header, text="HENKER",
-                     font=ctk.CTkFont(FONT, 17, "bold"), text_color=th["fg"])
+        self._henker_label = self._paint(ctk.CTkLabel(
+            self._header, text="HENKER", font=ctk.CTkFont(FONT, 17, "bold")), "strong")
         self._henker_label.pack(side="left", padx=(16, 0))
-        self._dpi_label = ctk.CTkLabel(self._header, text="DPI",
-                     font=ctk.CTkFont(FONT, 17, "bold"), text_color=th["accent"])
+        self._dpi_label = self._paint(ctk.CTkLabel(
+            self._header, text="DPI", font=ctk.CTkFont(FONT, 17, "bold")), "brand")
         self._dpi_label.pack(side="left", padx=(2, 0))
 
         self._badge = ctk.CTkLabel(
-            self._header, text=t("badge_offline", self._lang),
-            font=ctk.CTkFont(FONT, 10), text_color=th["fg3"],
-            fg_color=th["border"], corner_radius=8)
+            self._header, text=t("badge_offline", self._lang), height=24,
+            font=ctk.CTkFont(FONT, 11), corner_radius=8)
         self._badge.pack(side="right", padx=(0, 16))
+        self._paint_badge()
 
         # Settings (gear) — reveals the advanced panel below the home screen.
         # Theme + language now live inside that panel so the header stays clean.
         self._settings_open = False
-        self._gear_btn = ctk.CTkButton(
-            self._header, text="⚙", width=32, height=26,
-            font=ctk.CTkFont(FONT, 16),
-            fg_color="transparent", hover_color=th["border"],
-            text_color=th["fg2"], command=self._toggle_settings)
-        self._gear_btn.pack(side="right", padx=(0, 12))
+        self._gear_btn = self._paint(ctk.CTkButton(
+            self._header, text="⚙", width=CTL_H, height=CTL_H, corner_radius=CTL_R,
+            font=ctk.CTkFont(FONT, 16), command=self._toggle_settings), "ghost")
+        self._gear_btn.pack(side="right", padx=(0, 8))
 
         # Thin accent rule under the header — a touch of structure/depth so the
         # top bar reads as a distinct surface rather than floating.
-        self._header_sep = ctk.CTkFrame(self._scroll, fg_color=th["accent_dim"],
-                                        height=2, corner_radius=0)
+        self._header_sep = self._paint(
+            ctk.CTkFrame(self._scroll, height=2, corner_radius=0), "rule")
         self._header_sep.pack(fill="x")
 
         # === Update banner (hidden until a newer release is found) ===
-        self._update_bar = ctk.CTkFrame(self._scroll, fg_color=th["accent_dim"],
-                                        corner_radius=0, height=38)
+        self._update_bar = self._paint(
+            ctk.CTkFrame(self._scroll, corner_radius=0, height=48), "rule")
         self._update_bar.pack_propagate(False)
+        self._update_close = self._paint(ctk.CTkButton(
+            self._update_bar, text="✕", width=CTL_H, height=CTL_H,
+            corner_radius=CTL_R, font=ctk.CTkFont(FONT, 12), fg_color="transparent",
+            text_color="#ffffff", command=self._dismiss_update), "bar_ghost")
+        self._update_close.pack(side="right", padx=(0, 8))
+        self._update_btn = self._paint(ctk.CTkButton(
+            self._update_bar, text="", width=70, height=CTL_H, corner_radius=CTL_R,
+            font=ctk.CTkFont(FONT, 12, "bold"),
+            fg_color="#ffffff", hover_color="#e6e6e6",
+            command=self._do_update), "bar_btn")
+        self._update_btn.pack(side="right", padx=(0, 4))
+        self._update_notes = self._paint(ctk.CTkButton(
+            self._update_bar, text="", width=70, height=CTL_H, corner_radius=CTL_R,
+            font=ctk.CTkFont(FONT, 12), fg_color="transparent",
+            text_color="#ffffff", command=self._open_release_notes), "bar_ghost")
+        self._update_notes.pack(side="right", padx=(0, 4))
         self._update_msg = ctk.CTkLabel(
-            self._update_bar, text="", font=ctk.CTkFont(FONT, 11, "bold"),
+            self._update_bar, text="", font=ctk.CTkFont(FONT, 12, "bold"),
             text_color="#ffffff")
         self._update_msg.pack(side="left", padx=(16, 0))
-        self._update_close = ctk.CTkButton(
-            self._update_bar, text="✕", width=26, height=24,
-            font=ctk.CTkFont(FONT, 12), fg_color="transparent",
-            hover_color=th["accent"], text_color="#ffffff",
-            command=self._dismiss_update)
-        self._update_close.pack(side="right", padx=(0, 10))
-        self._update_btn = ctk.CTkButton(
-            self._update_bar, text="", width=90, height=24,
-            font=ctk.CTkFont(FONT, 11, "bold"), corner_radius=6,
-            fg_color="#ffffff", hover_color="#e6e6e6",
-            text_color=th["accent_dim"], command=self._do_update)
-        self._update_btn.pack(side="right", padx=(0, 8))
-        self._update_notes = ctk.CTkButton(
-            self._update_bar, text="", width=110, height=24,
-            font=ctk.CTkFont(FONT, 11), fg_color="transparent",
-            hover_color=th["accent"], text_color="#ffffff",
-            command=self._open_release_notes)
-        self._update_notes.pack(side="right", padx=(0, 4))
 
         # === Main Content ===
         main = ctk.CTkFrame(self._scroll, fg_color="transparent")
         main.pack(fill="both", expand=True, padx=16, pady=(12, 6))
 
         # --- Power Button Card ---
-        self._btn_card = ctk.CTkFrame(main, fg_color=th["card"], corner_radius=18,
-                                 border_width=1, border_color=th["border"])
+        self._btn_card = self._card(main, 18)
         self._btn_card.pack(fill="x")
 
-        self._status_text = ctk.CTkLabel(
+        self._status_text = self._paint(ctk.CTkLabel(
             self._btn_card, text=t("status_off", self._lang),
-            font=ctk.CTkFont(FONT, 24, "bold"), text_color=th["fg2"])
+            font=ctk.CTkFont(FONT, 24, "bold")), "title")
         self._status_text.pack(pady=(24, 0))
 
-        self._status_desc = ctk.CTkLabel(
+        self._status_desc = self._paint(ctk.CTkLabel(
             self._btn_card, text=t("desc_off", self._lang),
-            font=ctk.CTkFont(FONT, 12), text_color=th["fg3"])
+            font=ctk.CTkFont(FONT, 12)), "note")
         self._status_desc.pack(pady=(5, 0))
 
-        self._power_label = tk.Label(self._btn_card, image=self._img_off,
-                                      bg=th["card"], cursor="hand2",
-                                      bd=0, highlightthickness=0)
+        self._power_label = self._paint(tk.Label(
+            self._btn_card, image=self._img_off, cursor="hand2",
+            bd=0, highlightthickness=0), "power")
         self._power_label.pack(pady=(14, 24))
         self._power_label.bind("<Button-1>", self._on_power_click)
         self._power_label.bind("<Enter>", self._on_hover_enter)
@@ -601,48 +799,34 @@ class HenkerDPIApp(ctk.CTk):
         self._click_ok = True
 
         # --- Mode Selector Card ---
-        self._mode_card = ctk.CTkFrame(main, fg_color=th["card"], corner_radius=10,
-                                        border_width=1, border_color=th["border"])
+        self._mode_card = self._card(main)
         self._mode_card.pack(fill="x", pady=(10, 0))
 
         mode_header = ctk.CTkFrame(self._mode_card, fg_color="transparent")
         mode_header.pack(fill="x", padx=10, pady=(8, 4))
 
-        self._mode_title = ctk.CTkLabel(
+        self._mode_title = self._paint(ctk.CTkLabel(
             mode_header, text=t("mode_label", self._lang),
-            font=ctk.CTkFont(FONT, 11, "bold"), text_color=th["fg2"])
+            font=ctk.CTkFont(FONT, 12, "bold")), "title")
         self._mode_title.pack(side="left")
 
         # Mode toggle: All | Selective
-        mode_row = ctk.CTkFrame(self._mode_card, fg_color=th["bg"], corner_radius=8)
-        mode_row.pack(fill="x", padx=10, pady=(0, 8))
-
         current_mode = self._settings.get("mode", MODE_ALL)
-        self._mode_btns = {}
-        for mode_key, label_key in [(MODE_ALL, "mode_all"), (MODE_SELECTIVE, "mode_selective")]:
-            is_active = (mode_key == current_mode)
-            btn = ctk.CTkButton(
-                mode_row, text=t(label_key, self._lang),
-                height=30, font=ctk.CTkFont(FONT, 11, "bold"),
-                fg_color=th["accent"] if is_active else "transparent",
-                hover_color=th["border"],
-                text_color=th["fg"] if is_active else th["fg3"],
-                corner_radius=6,
-                command=lambda m=mode_key: self._set_mode(m))
-            btn.pack(side="left", expand=True, fill="x", padx=2, pady=2)
-            self._mode_btns[mode_key] = btn
+        mode_row, self._mode_btns = self._segments(
+            self._mode_card, [(MODE_ALL, "mode_all"), (MODE_SELECTIVE, "mode_selective")],
+            self._set_mode, current_mode)
+        mode_row.pack(fill="x", padx=10, pady=(0, 10))
 
         # --- Categories Card (sadece selective modda) ---
-        self._cat_card = ctk.CTkFrame(main, fg_color=th["card"], corner_radius=10,
-                                       border_width=1, border_color=th["border"])
+        self._cat_card = self._card(main)
         self._cat_card.pack(fill="x", pady=(10, 0))
 
         cat_header = ctk.CTkFrame(self._cat_card, fg_color="transparent")
         cat_header.pack(fill="x", padx=10, pady=(8, 4))
 
-        self._cat_title = ctk.CTkLabel(
+        self._cat_title = self._paint(ctk.CTkLabel(
             cat_header, text=t("categories", self._lang),
-            font=ctk.CTkFont(FONT, 11, "bold"), text_color=th["fg2"])
+            font=ctk.CTkFont(FONT, 12, "bold")), "title")
         self._cat_title.pack(side="left")
 
         # Kategori toggle'ları
@@ -659,13 +843,10 @@ class HenkerDPIApp(ctk.CTk):
             row = ctk.CTkFrame(cat_grid, fg_color="transparent")
             row.pack(fill="x", pady=1)
 
-            switch = ctk.CTkSwitch(
+            switch = self._paint(_Switch(
                 row, text=f"{cat_data['name']} ({len(cat_data['domains'])})",
-                font=ctk.CTkFont(FONT, 10), variable=var,
-                progress_color=th["accent"], button_color=th["fg3"],
-                button_hover_color=th["fg2"],
-                command=self._save_categories,
-                width=40)
+                font=ctk.CTkFont(FONT, 12), variable=var,
+                command=self._save_categories, width=40), "switch")
             switch.pack(side="left", padx=4)
             self._cat_switches[cat_key] = switch
 
@@ -684,26 +865,27 @@ class HenkerDPIApp(ctk.CTk):
         self._stat_title_labels = []
         self._stat_value_labels = []
         _stat_defs = [
-            ("bypass", "stat_bypass", th["secondary"]),
-            ("uptime", "stat_uptime", th["tertiary"]),
+            ("bypass", "stat_bypass"),
+            ("uptime", "stat_uptime"),
         ]
-        for i, (key, title_key, accent) in enumerate(_stat_defs):
-            card = ctk.CTkFrame(stats, fg_color=th["card"], corner_radius=12,
-                                border_width=1, border_color=th["border"])
+        for i, (key, title_key) in enumerate(_stat_defs):
+            card = self._card(stats, 12)
             px = (0 if i == 0 else 3, 0 if i == len(_stat_defs) - 1 else 3)
             card.pack(side="left", expand=True, fill="x", padx=px)
             self._stat_frames[key] = card
 
-            bar = ctk.CTkFrame(card, fg_color=accent, height=2, corner_radius=0)
+            bar = self._paint(ctk.CTkFrame(card, height=2, corner_radius=0),
+                              "stat_" + key)
             bar.pack(fill="x", padx=10, pady=(8, 0))
             self._stat_bars[key] = bar
-            title_lbl = ctk.CTkLabel(card, text=t(title_key, self._lang),
-                                     font=ctk.CTkFont(FONT, 10), text_color=th["fg3"])
+            title_lbl = self._paint(ctk.CTkLabel(
+                card, text=t(title_key, self._lang), font=ctk.CTkFont(FONT, 12)), "note")
             title_lbl.pack(anchor="w", padx=10, pady=(4, 0))
             self._card_labels[key] = (title_lbl, title_key)
             self._stat_title_labels.append(title_lbl)
-            lbl = ctk.CTkLabel(card, text="0" if key != "uptime" else "—",
-                               font=ctk.CTkFont(FONT, 24, "bold"), text_color=accent)
+            lbl = self._paint(ctk.CTkLabel(
+                card, text="0" if key != "uptime" else "—",
+                font=ctk.CTkFont(FONT, 24, "bold")), "num_" + key)
             lbl.pack(anchor="w", padx=10, pady=(0, 8))
             self._cards[key] = lbl
             self._stat_value_labels.append(lbl)
@@ -722,9 +904,7 @@ class HenkerDPIApp(ctk.CTk):
         self._settings_panel = ctk.CTkFrame(main, fg_color="transparent")
 
         # --- Appearance (theme dots + language) ---
-        appear_card = ctk.CTkFrame(self._settings_panel, fg_color=th["card"],
-                                   corner_radius=10, border_width=1,
-                                   border_color=th["border"])
+        appear_card = self._card(self._settings_panel)
         appear_card.pack(fill="x", pady=(10, 0))
         appear_row = ctk.CTkFrame(appear_card, fg_color="transparent")
         appear_row.pack(fill="x", padx=10, pady=8)
@@ -738,135 +918,123 @@ class HenkerDPIApp(ctk.CTk):
                 command=lambda k=key: self._change_theme(k))
             dot.pack(side="left", padx=4)
             self._theme_dots.append((key, dot))
-        self._lang_menu = ctk.CTkOptionMenu(
-            appear_row, values=[LANGUAGES[k]["name"] for k in LANGUAGES],
-            width=96, height=24, font=ctk.CTkFont(FONT, 10),
-            fg_color=th["border"], button_color=th["accent_dim"],
-            button_hover_color=th["accent"], dropdown_fg_color=th["card"],
+        self._lang_menu = self._menu(
+            appear_row, 120, values=[LANGUAGES[k]["name"] for k in LANGUAGES],
             command=self._change_lang)
         self._lang_menu.set(LANGUAGES[self._lang]["name"])
         self._lang_menu.pack(side="right")
 
         # --- DoH Card ---
-        self._doh_card = ctk.CTkFrame(self._settings_panel, fg_color=th["card"], corner_radius=10,
-                                       border_width=1, border_color=th["border"])
+        self._doh_card = self._card(self._settings_panel)
         self._doh_card.pack(fill="x", pady=(10, 0))
 
         doh_row = ctk.CTkFrame(self._doh_card, fg_color="transparent")
         doh_row.pack(fill="x", padx=10, pady=8)
 
         self._doh_var = ctk.BooleanVar(value=self._settings.get("doh_enabled", True))
-        self._doh_switch = ctk.CTkSwitch(
+        self._doh_switch = self._paint(_Switch(
             doh_row, text=t("doh_label", self._lang),
-            font=ctk.CTkFont(FONT, 11, "bold"), variable=self._doh_var,
-            progress_color=th["accent"], button_color=th["fg3"],
-            button_hover_color=th["fg2"],
-            command=self._save_doh)
+            font=ctk.CTkFont(FONT, 12, "bold"), variable=self._doh_var,
+            command=self._save_doh), "switch")
         self._doh_switch.pack(side="left")
 
         # DoH provider dropdown
         provider_names = [v["name"] for v in DOH_PROVIDERS.values()]
         current_provider = DOH_PROVIDERS.get(
             self._settings.get("doh_provider", "cloudflare"), {"name": "Cloudflare"})["name"]
-        self._doh_menu = ctk.CTkOptionMenu(
-            doh_row, values=provider_names, width=110, height=24,
-            font=ctk.CTkFont(FONT, 10),
-            fg_color=th["border"], button_color=th["accent_dim"],
-            button_hover_color=th["accent"], dropdown_fg_color=th["card"],
-            command=self._change_doh_provider)
+        self._doh_menu = self._menu(
+            doh_row, 130, values=provider_names, command=self._change_doh_provider)
         self._doh_menu.set(current_provider)
         self._doh_menu.pack(side="right")
 
         doh_desc_row = ctk.CTkFrame(self._doh_card, fg_color="transparent")
         doh_desc_row.pack(fill="x", padx=10, pady=(0, 8))
-        self._doh_desc = ctk.CTkLabel(
-            doh_desc_row, text=t("doh_desc", self._lang),
-            font=ctk.CTkFont(FONT, 9), text_color=th["fg3"])
+        self._doh_desc = self._paint(ctk.CTkLabel(
+            doh_desc_row, text=t("doh_desc", self._lang), height=16,
+            justify="left", font=ctk.CTkFont(FONT, 11)), "note")
         self._doh_desc.pack(side="left")
+        # Wraps instead of being cut off in a narrow window.
+        doh_desc_row.bind("<Configure>", lambda e: self._doh_desc.configure(
+            wraplength=int(e.width / self._doh_desc._get_widget_scaling())))
+
+        # --- Method ---
+        self._method_card = self._card(self._settings_panel)
+        self._method_card.pack(fill="x", pady=(10, 0))
+        method_row = ctk.CTkFrame(self._method_card, fg_color="transparent")
+        method_row.pack(fill="x", padx=10, pady=8)
+        self._method_title = self._paint(ctk.CTkLabel(
+            method_row, text=t("method", self._lang),
+            font=ctk.CTkFont(FONT, 12, "bold")), "title")
+        self._method_title.pack(side="left")
+        self._method_menu = self._menu(
+            method_row, 150, command=self._change_method)
+        self._method_menu.pack(side="right")
+        self._measure_btn = self._paint(ctk.CTkButton(
+            self._method_card, height=CTL_H, corner_radius=CTL_R, border_width=1,
+            font=ctk.CTkFont(FONT, 12), command=self._measure), "secondary")
+        self._measure_btn.pack(fill="x", padx=10, pady=(0, 10))
+        self._sync_method()
 
         # --- Custom Domains ---
-        self._domain_card = ctk.CTkFrame(self._settings_panel, fg_color=th["card"], corner_radius=10,
-                                          border_width=1, border_color=th["border"])
+        self._domain_card = self._card(self._settings_panel)
         self._domain_card.pack(fill="x", pady=(10, 0))
 
         domain_header = ctk.CTkFrame(self._domain_card, fg_color="transparent")
         domain_header.pack(fill="x", padx=10, pady=(8, 4))
 
-        self._domain_title = ctk.CTkLabel(
+        self._domain_title = self._paint(ctk.CTkLabel(
             domain_header, text=t("custom_domains", self._lang),
-            font=ctk.CTkFont(FONT, 11, "bold"), text_color=th["fg2"])
+            font=ctk.CTkFont(FONT, 12, "bold")), "title")
         self._domain_title.pack(side="left")
 
         domain_input_row = ctk.CTkFrame(self._domain_card, fg_color="transparent")
-        domain_input_row.pack(fill="x", padx=10, pady=(0, 4))
+        domain_input_row.pack(fill="x", padx=10, pady=(0, 10))
 
-        self._domain_entry = ctk.CTkEntry(
-            domain_input_row, height=28, font=ctk.CTkFont(FONT, 11),
-            placeholder_text=t("domain_placeholder", self._lang),
-            fg_color=th["bg"], border_color=th["border"], text_color=th["fg"])
+        self._domain_entry = self._entry(
+            domain_input_row, placeholder_text=t("domain_placeholder", self._lang))
         self._domain_entry.pack(side="left", fill="x", expand=True, padx=(0, 6))
         self._domain_entry.bind("<Return>", lambda e: self._add_domain())
 
-        self._add_btn = ctk.CTkButton(
+        self._add_btn = self._paint(ctk.CTkButton(
             domain_input_row, text=t("add_domain", self._lang),
-            width=60, height=28, font=ctk.CTkFont(FONT, 10),
-            fg_color=th["accent"], hover_color=th["accent_dim"],
-            command=self._add_domain)
+            width=64, height=CTL_H, corner_radius=CTL_R,
+            font=ctk.CTkFont(FONT, 12, "bold"), command=self._add_domain), "primary")
         self._add_btn.pack(side="right")
 
         self._domain_list_frame = ctk.CTkFrame(self._domain_card, fg_color="transparent")
-        self._domain_list_frame.pack(fill="x", padx=10, pady=(0, 8))
         self._domain_widgets = []
         self._refresh_domain_list()
 
         # --- Log ---
-        self._log_card = ctk.CTkFrame(self._settings_panel, fg_color=th["card"], corner_radius=10,
-                                 border_width=1, border_color=th["border"])
+        self._log_card = self._card(self._settings_panel)
         self._log_card.pack(fill="both", expand=True, pady=(10, 0))
 
         log_h = ctk.CTkFrame(self._log_card, fg_color="transparent")
-        log_h.pack(fill="x", padx=8, pady=(6, 2))
+        log_h.pack(fill="x", padx=10, pady=(10, 6))
 
         self._log_filter = "all"
         self._log_entries = []
-        self._filter_btns = {}
-        filter_frame = ctk.CTkFrame(log_h, fg_color=th["bg"], corner_radius=6)
+        filter_frame, self._filter_btns = self._segments(
+            log_h, [("all", "log"), ("bypass", "stat_bypass"), ("block", "log_block")],
+            self._set_log_filter, "all")
         filter_frame.pack(side="left")
-        for key, label_key in [("all", "log"), ("bypass", "stat_bypass"), ("block", "log_block")]:
-            btn = ctk.CTkButton(
-                filter_frame, text=t(label_key, self._lang),
-                width=50, height=22, font=ctk.CTkFont(FONT, 9, "bold"),
-                fg_color=th["accent"] if key == "all" else "transparent",
-                hover_color=th["border"], corner_radius=5,
-                text_color=th["fg"] if key == "all" else th["fg3"],
-                command=lambda k=key: self._set_log_filter(k))
-            btn.pack(side="left", padx=1, pady=1)
-            self._filter_btns[key] = btn
 
-        self._clear_btn = ctk.CTkButton(
-            log_h, text=t("clear", self._lang), width=50, height=22,
-            font=ctk.CTkFont(FONT, 9),
-            fg_color="transparent", hover_color=th["border"],
-            text_color=th["fg3"], command=self._clear_log)
+        self._clear_btn = self._paint(ctk.CTkButton(
+            log_h, text=t("clear", self._lang), width=50, height=CTL_H,
+            corner_radius=CTL_R, border_width=1, font=ctk.CTkFont(FONT, 12),
+            command=self._clear_log), "secondary")
         self._clear_btn.pack(side="right")
 
-        self._log_search = ctk.CTkEntry(
-            log_h, height=22, width=100, font=ctk.CTkFont(FONT, 9),
-            placeholder_text="🔍",
-            fg_color=th["bg"], border_color=th["border"],
-            text_color=th["fg"], corner_radius=5)
-        self._log_search.pack(side="right", padx=(0, 4))
+        # Packed last: it takes the room the other two leave.
+        self._log_search = self._entry(log_h, width=40, placeholder_text="🔍")
+        self._log_search.pack(side="right", fill="x", expand=True, padx=6)
         self._log_search.bind("<KeyRelease>", lambda e: self._apply_log_filter())
 
-        self._log_widget = tk.Text(
-            self._log_card, bg=th["card"], fg=th["fg2"], font=(FONT, 10),
+        self._log_widget = self._paint(tk.Text(
+            self._log_card, font=(FONT, 10),
             relief="flat", state="disabled", wrap="word",
-            padx=10, pady=4, borderwidth=0, height=8,
-            insertbackground=th["fg"], selectbackground=th["accent_dim"])
-        self._log_widget.tag_configure("bypass", foreground=th["secondary"])
-        self._log_widget.tag_configure("info", foreground=th["accent"])
-        self._log_widget.tag_configure("error", foreground=RED)
-        self._log_widget.tag_configure("time", foreground=th["fg3"])
+            padx=10, pady=4, borderwidth=0, highlightthickness=0, height=8), "log")
+        self._paint_log_tags()
         self._log_widget.pack(fill="both", expand=True, padx=4, pady=(0, 4))
 
         # --- Bottom (autostart + version) ---
@@ -874,15 +1042,12 @@ class HenkerDPIApp(ctk.CTk):
         bottom.pack(fill="x", pady=(10, 0))
 
         self._auto_var = ctk.BooleanVar()
-        self._auto_switch = ctk.CTkSwitch(
-            bottom, text=t("autostart", self._lang),
-            font=ctk.CTkFont(FONT, 10),
-            variable=self._auto_var, command=self._toggle_auto,
-            progress_color=th["accent"], button_color=th["fg3"],
-            button_hover_color=th["fg2"])
+        self._auto_switch = self._paint(_Switch(
+            bottom, text=t("autostart", self._lang), font=ctk.CTkFont(FONT, 12),
+            variable=self._auto_var, command=self._toggle_auto), "switch")
         self._auto_switch.pack(side="left")
-        self._version_label = ctk.CTkLabel(bottom, text=f"v{APP_VERSION}",
-                     font=ctk.CTkFont(FONT, 9), text_color=th["fg3"])
+        self._version_label = self._paint(ctk.CTkLabel(
+            bottom, text=f"v{APP_VERSION}", font=ctk.CTkFont(FONT, 11)), "note")
         self._version_label.pack(side="right")
 
         # A second row, macOS only: what the login item does once it has opened
@@ -894,16 +1059,13 @@ class HenkerDPIApp(ctk.CTk):
         if IS_MAC:
             engine_row = ctk.CTkFrame(self._settings_panel,
                                       fg_color="transparent")
-            engine_row.pack(fill="x", pady=(6, 0))
+            engine_row.pack(fill="x")
             self._auto_engine_var = ctk.BooleanVar(
                 value=self._settings.get("autostart_engine", False))
-            self._auto_engine_switch = ctk.CTkSwitch(
+            self._auto_engine_switch = self._paint(_Switch(
                 engine_row, text=t("autostart_engine", self._lang),
-                font=ctk.CTkFont(FONT, 10),
-                variable=self._auto_engine_var,
-                command=self._save_autostart_engine,
-                progress_color=th["accent"], button_color=th["fg3"],
-                button_hover_color=th["fg2"])
+                font=ctk.CTkFont(FONT, 12), variable=self._auto_engine_var,
+                command=self._save_autostart_engine), "switch")
             self._auto_engine_switch.pack(side="left")
 
     def _toggle_settings(self):
@@ -920,15 +1082,9 @@ class HenkerDPIApp(ctk.CTk):
     # === Mode ===
 
     def _set_mode(self, mode):
-        th = THEMES[self._theme]
         self._settings["mode"] = mode
         save_settings(self._settings)
-
-        for m, btn in self._mode_btns.items():
-            if m == mode:
-                btn.configure(fg_color=th["accent"], text_color=th["fg"])
-            else:
-                btn.configure(fg_color="transparent", text_color=th["fg3"])
+        self._paint_segments(self._mode_btns, mode)
 
         # Kategorileri göster/gizle
         if mode == MODE_ALL:
@@ -966,6 +1122,36 @@ class HenkerDPIApp(ctk.CTk):
 
     # === Language ===
 
+    # === Method ===
+
+    def _change_method(self, selected):
+        choose_method(self._settings, selected)        # anything else is "automatic"
+        save_settings(self._settings)
+        if self._engine:
+            self._engine.reload_settings()
+        self._sync_method()
+
+    def _measure(self):
+        if self._engine:
+            self._engine.remeasure()
+        self._sync_method()
+
+    def _sync_method(self):
+        """Called every second while on, so only what changed is redrawn."""
+        L, engine = self._lang, self._engine
+        chosen, auto = chosen_method(self._settings), t("method_auto", L)
+        busy = bool(engine and engine.measuring)
+        up = bool(engine and engine.running)
+        now = (L, chosen, busy, up, engine.method if up else "")
+        if now == getattr(self, "_method_shown", None):
+            return
+        self._method_shown = now
+        self._method_menu.configure(values=[auto, *METHODS])
+        self._method_menu.set(chosen or (auto + " · " + now[-1] if up and not busy else auto))
+        self._measure_btn.configure(
+            text=t("measuring" if busy else "measure", L),
+            state="normal" if up and not busy and not chosen else "disabled")
+
     def _change_lang(self, selected_name):
         for code, data in LANGUAGES.items():
             if data["name"] == selected_name:
@@ -994,6 +1180,8 @@ class HenkerDPIApp(ctk.CTk):
         self._cat_title.configure(text=t("categories", L))
         self._doh_switch.configure(text=t("doh_label", L))
         self._doh_desc.configure(text=t("doh_desc", L))
+        self._method_title.configure(text=t("method", L))
+        self._sync_method()
         self._domain_title.configure(text=t("custom_domains", L))
         self._add_btn.configure(text=t("add_domain", L))
         self._domain_entry.configure(placeholder_text=t("domain_placeholder", L))
@@ -1029,105 +1217,28 @@ class HenkerDPIApp(ctk.CTk):
 
     def _apply_theme(self):
         th = THEMES[self._theme]
+        ctk.set_appearance_mode(th.get("mode", "dark"))
         self._highlight_active_theme()
         self.configure(fg_color=th["bg"])
+        look = _look(th)
+        for widget, role in self._painted:
+            widget.configure(**look[role])
 
-        self._header.configure(fg_color=th["card"])
-        self._header_sep.configure(fg_color=th["accent_dim"])
-        self._henker_label.configure(text_color=th["fg"])
-        self._dpi_label.configure(text_color=th["accent"])
-
-        self._update_bar.configure(fg_color=th["accent_dim"])
-        self._update_btn.configure(fg_color="#ffffff", hover_color="#e6e6e6",
-                                   text_color=th["accent_dim"])
-        self._update_close.configure(hover_color=th["accent"])
-        self._update_notes.configure(hover_color=th["accent"])
-        if not self._running:
-            self._badge.configure(text_color=th["fg3"], fg_color=th["border"])
-        self._lang_menu.configure(fg_color=th["border"], button_color=th["accent_dim"],
-                                   button_hover_color=th["accent"],
-                                   dropdown_fg_color=th["card"])
-
-        self._btn_card.configure(fg_color=th["card"], border_color=th["border"])
-        if not self._running:
-            self._status_text.configure(text_color=th["fg2"])
-        self._status_desc.configure(text_color=th["fg3"])
-        self._power_label.configure(bg=th["card"])
+        # What also depends on state, not only on the theme.
+        self._paint_badge()
+        self._paint_segments(self._mode_btns, self._settings.get("mode", MODE_ALL))
+        self._paint_segments(self._filter_btns, self._log_filter)
+        self._paint_log_tags()
+        self._focus_entry(self._focused_entry)
+        self._fade_status_color(th.get("green", GREEN) if self._running else th["fg2"])
+        self._refresh_domain_list()
         self._render_power_frames_async()
 
-        # Mode card
-        self._mode_card.configure(fg_color=th["card"], border_color=th["border"])
-        self._mode_title.configure(text_color=th["fg2"])
-        current_mode = self._settings.get("mode", MODE_ALL)
-        for m, btn in self._mode_btns.items():
-            if m == current_mode:
-                btn.configure(fg_color=th["accent"], text_color=th["fg"],
-                              hover_color=th["border"])
-            else:
-                btn.configure(fg_color="transparent", text_color=th["fg3"],
-                              hover_color=th["border"])
-
-        # Category card
-        self._cat_card.configure(fg_color=th["card"], border_color=th["border"])
-        self._cat_title.configure(text_color=th["fg2"])
-        for switch in self._cat_switches.values():
-            switch.configure(progress_color=th["accent"], button_color=th["fg3"],
-                             button_hover_color=th["fg2"])
-
-        # DoH card
-        self._doh_card.configure(fg_color=th["card"], border_color=th["border"])
-        self._doh_switch.configure(progress_color=th["accent"], button_color=th["fg3"],
-                                    button_hover_color=th["fg2"])
-        self._doh_menu.configure(fg_color=th["border"], button_color=th["accent_dim"],
-                                  button_hover_color=th["accent"],
-                                  dropdown_fg_color=th["card"])
-        self._doh_desc.configure(text_color=th["fg3"])
-
-        # Stats
-        stat_colors = [th["secondary"], th["tertiary"]]
-        for idx, key in enumerate(["bypass", "uptime"]):
-            self._stat_frames[key].configure(fg_color=th["card"], border_color=th["border"])
-            self._stat_bars[key].configure(fg_color=stat_colors[idx])
-        for lbl in self._stat_title_labels:
-            lbl.configure(text_color=th["fg3"])
-        for lbl, col in zip(self._stat_value_labels, stat_colors):
-            lbl.configure(text_color=col)
-
-        # Custom domains
-        self._domain_card.configure(fg_color=th["card"], border_color=th["border"])
-        self._domain_title.configure(text_color=th["fg2"])
-        self._domain_entry.configure(fg_color=th["bg"], border_color=th["border"],
-                                      text_color=th["fg"])
-        self._add_btn.configure(fg_color=th["accent"], hover_color=th["accent_dim"])
-        self._refresh_domain_list()
-
-        # Log
-        self._clear_btn.configure(hover_color=th["border"], text_color=th["fg3"])
-        self._log_card.configure(fg_color=th["card"], border_color=th["border"])
-        self._log_search.configure(fg_color=th["bg"], border_color=th["border"],
-                                    text_color=th["fg"])
-        for k, btn in self._filter_btns.items():
-            if k == self._log_filter:
-                btn.configure(fg_color=th["accent"], text_color=th["fg"],
-                              hover_color=th["border"])
-            else:
-                btn.configure(fg_color="transparent", text_color=th["fg3"],
-                              hover_color=th["border"])
-        self._log_widget.configure(bg=th["card"], fg=th["fg2"],
-                            insertbackground=th["fg"], selectbackground=th["accent_dim"])
-        self._log_widget.tag_configure("bypass", foreground=th["secondary"])
-        self._log_widget.tag_configure("info", foreground=th["accent"])
-        self._log_widget.tag_configure("time", foreground=th["fg3"])
-
-        # Bottom
-        self._auto_switch.configure(progress_color=th["accent"],
-                                     button_color=th["fg3"],
-                                     button_hover_color=th["fg2"])
-        if self._auto_engine_switch is not None:
-            self._auto_engine_switch.configure(progress_color=th["accent"],
-                                               button_color=th["fg3"],
-                                               button_hover_color=th["fg2"])
-        self._version_label.configure(text_color=th["fg3"])
+    def _paint_log_tags(self):
+        th = THEMES[self._theme]
+        for tag, color in (("bypass", th["secondary"]), ("info", th["accent"]),
+                           ("error", th.get("red", RED)), ("time", th["fg3"])):
+            self._log_widget.tag_configure(tag, foreground=color)
 
     # === Power Button ===
 
@@ -1183,7 +1294,7 @@ class HenkerDPIApp(ctk.CTk):
             except Exception as e:
                 self._log_queue.put(f"[!] {e}")
             finally:
-                self.after(100, self._on_engine_stopped)
+                self._ui(self._on_engine_stopped)
 
         self._engine = BypassEngine(
             log_callback=lambda m: self._log_queue.put(m), verbose=True)
@@ -1196,11 +1307,10 @@ class HenkerDPIApp(ctk.CTk):
         self._cards["bypass"].configure(text="0")
         self._hover_frame = NUM_HOVER_FRAMES
         self._start_pulse()
-        self._fade_status_color(GREEN, t("status_on", self._lang))
+        self._fade_status_color(THEMES[self._theme].get("green", GREEN), t("status_on", self._lang))
         self._status_desc.configure(text=t("desc_on", self._lang))
-        th = THEMES[self._theme]
-        self._badge.configure(text=t("badge_online", self._lang), text_color=GREEN,
-                               fg_color=th["accent_dim"])
+        self._badge.configure(text=t("badge_online", self._lang))
+        self._paint_badge()
         self._tick_stats()
         self._update_tray_menu()
         # Retry the update check now that traffic goes through the bypass —
@@ -1224,8 +1334,8 @@ class HenkerDPIApp(ctk.CTk):
         th = THEMES[self._theme]
         self._fade_status_color(th["fg2"], t("status_off", self._lang))
         self._status_desc.configure(text=t("desc_off", self._lang))
-        self._badge.configure(text=t("badge_offline", self._lang), text_color=th["fg3"],
-                               fg_color=th["border"])
+        self._badge.configure(text=t("badge_offline", self._lang))
+        self._paint_badge()
         self._cards["uptime"].configure(text="—")
 
     def _stop(self):
@@ -1243,9 +1353,10 @@ class HenkerDPIApp(ctk.CTk):
         th = THEMES[self._theme]
         self._fade_status_color(th["fg2"], t("status_off", self._lang))
         self._status_desc.configure(text=t("desc_off", self._lang))
-        self._badge.configure(text=t("badge_offline", self._lang), text_color=th["fg3"],
-                               fg_color=th["border"])
+        self._badge.configure(text=t("badge_offline", self._lang))
+        self._paint_badge()
         self._cards["uptime"].configure(text="—")
+        self._sync_method()
         self._update_tray_menu()
 
     # === Stats ===
@@ -1275,6 +1386,7 @@ class HenkerDPIApp(ctk.CTk):
     def _tick_stats(self):
         if not self._running or not self._engine:
             return
+        self._sync_method()
         s = self._engine.stats
         self._animate_bypass(s["bypassed"])
         if self._start_time:
@@ -1322,21 +1434,24 @@ class HenkerDPIApp(ctk.CTk):
         for w in self._domain_widgets:
             w.destroy()
         self._domain_widgets.clear()
-        th = THEMES[self._theme]
+        look = _look(THEMES[self._theme])
         customs = load_custom_domains()
+        # An empty frame keeps its last height, so it is only shown when filled.
+        if customs:
+            self._domain_list_frame.pack(fill="x", padx=10, pady=(0, 8))
+        else:
+            self._domain_list_frame.pack_forget()
         for domain in customs:
-            row = ctk.CTkFrame(self._domain_list_frame, fg_color=th["bg"],
-                               corner_radius=6, height=26)
-            row.pack(fill="x", pady=1)
+            row = ctk.CTkFrame(self._domain_list_frame, corner_radius=CTL_R,
+                               border_width=1, height=CTL_H, **look["track"])
+            row.pack(fill="x", pady=(0, 4))
             row.pack_propagate(False)
-            lbl = ctk.CTkLabel(row, text=domain,
-                               font=ctk.CTkFont(FONT, 10), text_color=th["fg2"])
-            lbl.pack(side="left", padx=8)
+            lbl = ctk.CTkLabel(row, text=domain, height=24,
+                               font=ctk.CTkFont(FONT, 12), **look["strong"])
+            lbl.pack(side="left", padx=10)
             btn = ctk.CTkButton(
-                row, text="✕", width=24, height=20,
-                font=ctk.CTkFont(FONT, 10),
-                fg_color="transparent", hover_color=th["border"],
-                text_color=th["fg3"],
+                row, text="✕", width=24, height=24, corner_radius=6,
+                font=ctk.CTkFont(FONT, 11), **look["ghost"],
                 command=lambda d=domain: self._remove_domain(d))
             btn.pack(side="right", padx=4)
             self._domain_widgets.append(row)
@@ -1345,12 +1460,7 @@ class HenkerDPIApp(ctk.CTk):
 
     def _set_log_filter(self, key):
         self._log_filter = key
-        th = THEMES[self._theme]
-        for k, btn in self._filter_btns.items():
-            if k == key:
-                btn.configure(fg_color=th["accent"], text_color=th["fg"])
-            else:
-                btn.configure(fg_color="transparent", text_color=th["fg3"])
+        self._paint_segments(self._filter_btns, key)
         self._apply_log_filter()
 
     def _apply_log_filter(self):
@@ -1369,10 +1479,18 @@ class HenkerDPIApp(ctk.CTk):
         self._log_widget.see("end")
         self._log_widget.config(state="disabled")
 
+    def _ui(self, fn):
+        """Run fn on the UI thread, from any thread. Calling after() directly
+        from another one is silently lost with Tcl 9."""
+        self._log_queue.put(fn)
+
     def _poll_log_queue(self):
         try:
             while True:
                 msg = self._log_queue.get_nowait()
+                if callable(msg):
+                    self.after(0, msg)
+                    continue
                 ts = time.strftime("%H:%M:%S")
                 tag = "bypass" if "[BYPASS]" in msg else \
                       "error" if "[!]" in msg else "info"
@@ -1425,7 +1543,7 @@ class HenkerDPIApp(ctk.CTk):
 
         def worker():
             info = updater.check_for_update(force)
-            self.after(0, lambda: self._on_update_checked(info, force))
+            self._ui(lambda: self._on_update_checked(info, force))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -1525,16 +1643,16 @@ class HenkerDPIApp(ctk.CTk):
             try:
                 def on_progress(done, total):
                     pct = int(done * 100 / total) if total else 0
-                    self.after(0, lambda: self._show_update_bar(
+                    self._ui(lambda: self._show_update_bar(
                         t("update_downloading", self._lang).format(pct=pct)))
 
                 path = updater.download_update(info, progress=on_progress)
-                self.after(0, lambda: self._show_update_bar(
+                self._ui(lambda: self._show_update_bar(
                     t("update_verifying", self._lang)))
                 updater.apply_update(path)
-                self.after(0, self._finish_update)
+                self._ui(self._finish_update)
             except Exception as e:
-                self.after(0, lambda: self._update_failed(e))
+                self._ui(lambda e=e: self._update_failed(e))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -1776,14 +1894,14 @@ class HenkerDPIApp(ctk.CTk):
             else Image.new("RGB", (64, 64), (42, 16, 80))
         menu = pystray.Menu(
             pystray.MenuItem(t("tray_show", self._lang),
-                             lambda *a: self.after(0, self._restore), default=True),
+                             lambda *a: self._ui(self._restore), default=True),
             pystray.MenuItem(
                 lambda i: t("tray_stop", self._lang) if self._running
                 else t("tray_start", self._lang),
-                lambda *a: self.after(0, self._toggle)),
+                lambda *a: self._ui(self._toggle)),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(t("tray_quit", self._lang),
-                             lambda *a: self.after(0, self._quit)),
+                             lambda *a: self._ui(self._quit)),
         )
         icon = pystray.Icon("HenkerDPI", img, "HenkerDPI", menu)
         self._hook_balloon_click(icon)
@@ -1811,7 +1929,7 @@ class HenkerDPIApp(ctk.CTk):
             if lparam == NIN_BALLOONUSERCLICK:
                 # Hop to the Tk thread: this runs inside the icon's own window
                 # procedure, and the update path stops that very icon.
-                self.after(0, self._update_from_notification)
+                self._ui(self._update_from_notification)
                 return
             return original(wparam, lparam)
 

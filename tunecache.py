@@ -54,6 +54,9 @@ class TuneCache:
         payload = entry.get("payload")
         return payload if isinstance(payload, dict) else None
 
+    def clear(self) -> None:
+        self._save({})
+
     def put(self, signature: str, payload: dict, ok: bool) -> None:
         cache = self._load()
         cache[signature] = {"payload": payload, "ok": ok, "ts": int(time.time())}

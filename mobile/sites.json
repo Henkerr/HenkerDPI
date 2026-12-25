@@ -1,0 +1,10 @@
+{
+  "social": ["twitter.com", "x.com", "abs.twimg.com", "pbs.twimg.com", "t.co", "twimg.com", "instagram.com", "cdninstagram.com", "fbcdn.net", "facebook.com", "fbcdn.com", "fb.com", "tiktok.com", "tiktokcdn.com", "musical.ly", "snapchat.com", "sc-cdn.net", "linkedin.com", "licdn.com", "pinterest.com", "pinimg.com", "threads.net"],
+  "discord": ["discord.com", "discordapp.com", "discord.gg", "discord.media", "discordapp.net", "discord.new", "dis.gd", "gateway.discord.gg", "cdn.discordapp.com", "media.discordapp.net", "images-ext-1.discordapp.net", "images-ext-2.discordapp.net", "dl.discordapp.net", "status.discord.com", "updates.discord.com", "latency.discord.media", "router.discordapp.net"],
+  "video": ["youtube.com", "youtu.be", "googlevideo.com", "ytimg.com", "yt3.ggpht.com", "youtube-nocookie.com", "twitch.tv", "jtvnw.net", "ttvnw.net", "vimeo.com", "vimeocdn.com", "dailymotion.com"],
+  "wiki": ["wikipedia.org", "wikimedia.org", "wikidata.org", "mediawiki.org", "wikimediafoundation.org", "reddit.com", "redd.it", "redditstatic.com", "redditmedia.com", "medium.com", "archive.org", "web.archive.org", "quora.com"],
+  "dev": ["github.com", "githubusercontent.com", "githubassets.com", "gitlab.com", "stackoverflow.com", "stackexchange.com", "npmjs.com", "pypi.org", "pastebin.com", "hastebin.com", "codepen.io", "jsfiddle.net"],
+  "media": ["bbc.com", "bbc.co.uk", "dw.com", "voanews.com", "nytimes.com", "theguardian.com", "reuters.com", "aljazeera.com"],
+  "vpn": ["nordvpn.com", "expressvpn.com", "surfshark.com", "protonvpn.com", "proton.me", "windscribe.com", "mullvad.net", "torproject.org", "1.1.1.1", "one.one.one.one", "cloudflare-dns.com"],
+  "ai": ["openai.com", "chat.openai.com", "chatgpt.com", "anthropic.com", "claude.ai", "gemini.google.com", "bard.google.com", "perplexity.ai", "huggingface.co"]
+}
