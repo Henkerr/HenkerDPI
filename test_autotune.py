@@ -233,6 +233,9 @@ if os.name == "nt":
             def after(self, _ms, fn):
                 _fired.append(fn)
 
+            def _ui(self, fn):          # how gui.py reaches its UI thread
+                _fired.append(fn)
+
             def _update_from_notification(self):
                 pass                    # only the routing is under test here
 

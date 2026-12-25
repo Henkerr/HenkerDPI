@@ -8,7 +8,7 @@
 
 [![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?logo=windows)](https://github.com/Henkerr/HenkerDPI)
 [![macOS](https://img.shields.io/badge/macOS-11%2B-black?logo=apple)](https://github.com/Henkerr/HenkerDPI)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android--install-the-apk)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#android--from-source)
 [![iOS](https://img.shields.io/badge/iOS-16%2B-lightgrey?logo=apple)](#ios--from-source)
 [![Python](https://img.shields.io/badge/python-3.10%2B-yellow?logo=python)](https://python.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -19,10 +19,6 @@
 
 <sub>Or use the [download page](https://henkerr.github.io/HenkerDPI/), which leads with your own.</sub>
 
-### [⬇ Download the Android APK](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-3/HenkerDPI-Lite-android.apk)
-
-<sub>HenkerDPI Lite, test version, Android 8.0+ — [how to install it](#android--install-the-apk).</sub>
-
 </div>
 
 | Platform | File on the release | Requirements |
@@ -32,13 +28,11 @@
 | **macOS** · Apple Silicon | `HenkerDPI-macOS-arm64.dmg` | macOS 11+ |
 | **macOS** · Intel | `HenkerDPI-macOS-x86_64.dmg` | macOS 11+ |
 | **macOS** (Lite) | `HenkerDPI-Lite-macOS-arm64.dmg` / `-x86_64.dmg` | macOS 11+ |
-| **Android** (Lite, test version) | [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-3/HenkerDPI-Lite-android.apk) | Android 8.0+ |
 
 Every release publishes the SHA-256 of its assets. Installation steps for both are under
 [Installation](#installation).
 
-**On a phone:** the Android APK is a test version with [its own release page](https://github.com/tariktunc/HenkerDPI/releases/tag/lite-3.1.0-3);
-see [how to install it](#android--install-the-apk). For iPhone, Lite is built from source for now; see [Android and iOS](#android-and-ios).
+**On a phone:** Lite for Android and iPhone is built from source for now; see [Android and iOS](#android-and-ios).
 
 A general-purpose DPI (Deep Packet Inspection) bypass tool for **Windows** and **macOS**. Access any blocked website freely without a VPN.
 
@@ -411,22 +405,6 @@ The list icon on the main screen opens it. Each line is one connection: the time
 *Unblocked* means the line cut it and the app opened it anyway, *Direct* means it went out untouched, and
 *Failed* means it never answered. You can search, filter and clear it. It lives in the phone's memory only, is
 never written to a file, and is erased when protection goes off.
-
-### Android — Install the APK
-
-1. On the phone, open [`HenkerDPI-Lite-android.apk`](https://github.com/tariktunc/HenkerDPI/releases/download/lite-3.1.0-3/HenkerDPI-Lite-android.apk).
-2. Android asks whether this browser may install apps. Allow it, then tap **Install**.
-3. Open HenkerDPI Lite, tap the round button and accept the VPN request.
-
-The app is not on Google Play, so Play Protect may ask about it once more. It does not update itself: a
-new version is installed over the old one the same way.
-
-The release page lists the SHA-256 of the file. The signing certificate of a genuine copy has this SHA-256
-(`apksigner verify --print-certs`):
-
-```text
-e8f7592daeaceaa4ea72d145b66d319ff801e226249888139a1c66a50650f7f6
-```
 
 ### Android — From Source
 

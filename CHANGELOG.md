@@ -7,19 +7,9 @@ each one publishes the SHA-256 of its assets.
 
 ---
 
-## Unreleased
+## 3.2.0 — 2026-12-25
 
-### Added
-- **A live log in every edition.** Lite had none. Windows, Mac, Android and iPhone now show each connection
-  as it happens: bypassed, direct or failed, with search, filters and a clear button. It is kept in memory
-  only and erased when protection goes off.
-- **The settings of the phone app on the desktop, full and Lite:** choose the method, measure the line again,
-  and a light theme. The Lite window also has the site groups and your own sites.
-
-### Fixed
-- "Check for updates" in the web-view window always said the check had failed.
-- On a Mac, a changed setting no longer rewrites the network settings, and so no longer asks for the
-  password, unless the list of sites really changed.
+Bug fix
 
 ---
 
