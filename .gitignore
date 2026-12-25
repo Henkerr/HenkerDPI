@@ -18,6 +18,9 @@ installer/
 # Generated during a macOS build, in the repo root, from icon.png
 icon.icns
 icon.iconset/
+# What the macOS workflow packs into the disk images
+dmg-root/
+dmg-lite/
 .claude/
 .vscode/
 .idea/
