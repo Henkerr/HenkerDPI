@@ -97,6 +97,10 @@ class MainActivity : Themed() {
         hint = 0
         if (BypassService.running) {
             BypassService.stop(this)
+        } else if (!Options.consented(this)) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Intent(this, ConsentActivity::class.java), 3)
+            return                                  // continues in onActivityResult
         } else {
             if (Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
@@ -126,6 +130,10 @@ class MainActivity : Themed() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        if (code == 3) {
+            if (result == RESULT_OK) toggle() else { hint = R.string.consent_needed; render() }
+            return
+        }
         if (code != 1) return
         if (result == RESULT_OK) BypassService.start(this) else hint = R.string.denied
         render()
