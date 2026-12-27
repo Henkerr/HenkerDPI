@@ -8,10 +8,27 @@ import Foundation
 func hello(_ host: String) -> Bytes {
     func p16(_ v: Int) -> Bytes { [UInt8(v >> 8), UInt8(v & 255)] }
     let h = Bytes(host.utf8)
-    let ext = p16(0) + p16(h.count + 5) + p16(h.count + 3) + [0] + p16(h.count) + h
-    let body: Bytes = [3, 3] + Bytes(repeating: 0, count: 32) + [0] + p16(2) + [0x13, 1, 1, 0] + p16(ext.count) + ext
-    let hs = [1, 0] + p16(body.count) + body
-    return [0x16, 3, 1] + p16(hs.count) + hs
+    // Step by step: written as one sum each, the compiler gives up on the types.
+    var ext: Bytes = p16(0)
+    ext += p16(h.count + 5)
+    ext += p16(h.count + 3)
+    ext.append(0)
+    ext += p16(h.count)
+    ext += h
+    var body: Bytes = [3, 3]
+    body += Bytes(repeating: 0, count: 32)
+    body.append(0)
+    body += p16(2)
+    body += [0x13, 1, 1, 0] as Bytes
+    body += p16(ext.count)
+    body += ext
+    var hs: Bytes = [1, 0]
+    hs += p16(body.count)
+    hs += body
+    var record: Bytes = [0x16, 3, 1]
+    record += p16(hs.count)
+    record += hs
+    return record
 }
 
 /// The handshake bytes inside consecutive TLS records.

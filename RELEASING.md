@@ -56,7 +56,8 @@ build that will be published, and write the date and the device next to each in 
   installed copy can ever be updated, so keep a copy somewhere safe.
 - **iPhone:** raise `CURRENT_PROJECT_VERSION` in `ios/Config.xcconfig` for every upload. TestFlight
   first, the App Store after part 2.
-- **After an Android release:** README links to the APK by its full address; change it to the new one.
+- **Links:** the README may link to a release page, never straight to an `.apk`, `.exe` or `.dmg` file.
+  GitHub does not allow direct executable links in a README.
 - **All:** the version comes from `APP_VERSION` in `config.py`; publish the SHA-256 of each file.
 
 ## 4. The stores
