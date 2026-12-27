@@ -1,5 +1,6 @@
 package com.henkerr.henkerdpi.lite
 
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
@@ -12,6 +13,7 @@ import com.henkerr.henkerdpi.lite.Packets.RST
 import com.henkerr.henkerdpi.lite.Packets.SYN
 import java.io.FileDescriptor
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -58,6 +60,8 @@ class Engine(
     private val woken = AtomicBoolean()
     private val resetAll = AtomicBoolean()
     @Volatile private var running = true
+    private val gate = Any()
+    private var closed = false                         // guarded by gate
     private val quit = Os.pipe()                       // wakes the reader, which otherwise sleeps
 
     private val tcp = HashMap<Key, Tcp>()
@@ -81,7 +85,7 @@ class Engine(
         threads.forEach { it.join(3000) }
         quit.forEach { Os.close(it) }
         dnsPool.shutdownNow()
-        dnsPool.awaitTermination(1, TimeUnit.SECONDS)
+        synchronized(gate) { closed = true }           // a late DNS answer must not reach a closed descriptor
     }
 
     /** The phone changed networks: every open socket belongs to the old one. */
@@ -113,7 +117,7 @@ class Engine(
 
     private fun write(packet: ByteArray) {
         try {
-            Os.write(tun, packet, 0, packet.size)
+            synchronized(gate) { if (!closed) Os.write(tun, packet, 0, packet.size) }
         } catch (_: ErrnoException) {
             // full or closing: TCP retransmits, UDP is allowed to lose packets
         } catch (_: IOException) {
@@ -137,6 +141,7 @@ class Engine(
             while (budget-- > 0) {
                 val p = inbox.poll() ?: break
                 try { packet(p) } catch (_: IndexOutOfBoundsException) { /* malformed */ }
+                catch (_: IOException) { /* no socket left: the app repeats its SYN */ }
             }
             val keys = selector.selectedKeys().iterator()
             while (keys.hasNext()) {
@@ -562,7 +567,7 @@ class Engine(
             ttlLowered = ttl > 0
             try {
                 // A duplicate descriptor: the option lands on the same socket.
-                ParcelFileDescriptor.fromSocket(channel.socket()).use {
+                channel.socket().duplicate().use {
                     Os.setsockoptInt(
                         it.fileDescriptor, OsConstants.IPPROTO_IP, OsConstants.IP_TTL,
                         if (ttl > 0) ttl else 64
@@ -711,8 +716,14 @@ class Engine(
     }
 }
 
+/** Before Android 10 fromSocket() hands out the socket's own descriptor, and closing that closes the socket. */
+internal fun Socket.duplicate(): ParcelFileDescriptor {
+    if (Build.VERSION.SDK_INT < 29) throw SocketException("needs Android 10")
+    return try { ParcelFileDescriptor.fromSocket(this) } catch (e: UncheckedIOException) { throw SocketException(e.message) }
+}
+
 /** Writes all of [data] plus one urgent junk byte in a single segment, or nothing. */
-internal fun Socket.sendUrgent(data: ByteBuffer): Int = ParcelFileDescriptor.fromSocket(this).use {
+internal fun Socket.sendUrgent(data: ByteBuffer): Int = duplicate().use {
     val n = data.remaining()
     val out = ByteArray(n + 1) { i -> if (i < n) data.get(data.position() + i) else 'a'.code.toByte() }
     val sent = try {

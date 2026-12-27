@@ -21,7 +21,7 @@ final class Engine: @unchecked Sendable {
     private static let windowScale = 2
     private static let receiveBuffer = 64 * 1024
     private static let sendBuffer = 96 * 1024
-    private static let totalBuffer = 16 * 1024 * 1024
+    private static let totalBuffer = 6 * 1024 * 1024
     private static let maxTCP = 512, maxUDP = 128
     private static let udpIdle = 120.0, connectTimeout = 20.0, helloWait = 3.0
     private static let answerWait = 3.0                // some lines drop a blocked name silently
@@ -64,6 +64,9 @@ final class Engine: @unchecked Sendable {
         pipe(&wake)
         wake.forEach { _ = fcntl($0, F_SETFL, O_NONBLOCK) }
     }
+
+    /// Not in `loop`: a late `poke` would write to a pipe without a reader, which kills the process.
+    deinit { wake.forEach { close($0) } }
 
     func start() {
         let t = Thread { [self] in loop(); finished.signal() }
@@ -121,7 +124,7 @@ final class Engine: @unchecked Sendable {
                 udp.removeAll()
                 blockedHosts.removeAll()
             }
-            if !go { flush(); wake.forEach { close($0) }; return }
+            if !go { flush(); return }
 
             out += ready
             if !reset {
@@ -131,7 +134,7 @@ final class Engine: @unchecked Sendable {
             }
             packets.forEach(packet)
             let now = Sockets.now()
-            for t in tcp.values { t.tick(now); t.flush() }
+            for t in tcp.values { t.tick(now); t.flush(); if out.count >= 256 { flush() } }
             for u in udp.values where now - u.used > Self.udpIdle { close(u.fd); udp[u.port] = nil }
             flush()
         }
@@ -139,7 +142,7 @@ final class Engine: @unchecked Sendable {
 
     private func flush() {
         if out.isEmpty { return }
-        output(out)
+        autoreleasepool { output(out) }                // this thread never ends, so nothing else frees the packets
         out.removeAll(keepingCapacity: true)
     }
 
@@ -532,7 +535,7 @@ final class Engine: @unchecked Sendable {
         /// Read from the server while the app has room to take it.
         private func pull() {
             let room = min(e.io.count, Engine.sendBuffer - downCount)
-            if room <= 0 || serverEof { return }
+            if room <= 0 || serverEof || e.buffered >= Engine.totalBuffer { return }
             let n = recv(fd, &e.io, room, 0)
             if n == 0 { if !retry() { serverEof = true; if hello == nil { tell(.fail) } } }
             else if n > 0 {

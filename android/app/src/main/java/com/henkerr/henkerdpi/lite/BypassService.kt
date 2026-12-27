@@ -31,6 +31,7 @@ class BypassService : VpnService() {
     private var tunnel: ParcelFileDescriptor? = null
     private var engine: Engine? = null
     private var tuning: Thread? = null
+    private var lastStart = 0
     @Volatile private var options = Options()
     @Volatile private var link: LinkProperties? = null
     @Volatile private var generation = 0
@@ -55,6 +56,7 @@ class BypassService : VpnService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         if (intent?.action == ACTION_STOP) {
             shutDown()
             return START_NOT_STICKY
@@ -71,9 +73,17 @@ class BypassService : VpnService() {
         }
         // Also reached with no intent (restarted by Android) and from "Always-on VPN".
         val notice = notification()
-        if (Build.VERSION.SDK_INT >= 34)
-            startForeground(1, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
-        else startForeground(1, notice)
+        try {
+            if (Build.VERSION.SDK_INT >= 34)
+                startForeground(1, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+            else startForeground(1, notice)
+        } catch (e: RuntimeException) {
+            // Restarted by Android after the VPN permission was taken away.
+            Log.e(TAG, "startForeground", e)
+            failed = true
+            shutDown()
+            return START_NOT_STICKY
+        }
         if (tunnel == null && !open()) {
             failed = true
             shutDown()
@@ -227,7 +237,7 @@ class BypassService : VpnService() {
         network = null
         Journal.clear()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(lastStart)                            // never a start that is still on its way
     }
 
     private fun openApp(): PendingIntent = PendingIntent.getActivity(

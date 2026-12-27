@@ -1,6 +1,5 @@
 package com.henkerr.henkerdpi.lite
 
-import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import java.net.InetSocketAddress
@@ -99,7 +98,7 @@ class Tuner(private val dns: Dns, private val cancelled: () -> Boolean) {
         }
     }
 
-    private fun ttl(s: Socket, value: Int) = ParcelFileDescriptor.fromSocket(s).use {
+    private fun ttl(s: Socket, value: Int) = s.duplicate().use {
         Os.setsockoptInt(it.fileDescriptor, OsConstants.IPPROTO_IP, OsConstants.IP_TTL, value)
     }
 

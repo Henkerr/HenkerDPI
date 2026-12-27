@@ -17,6 +17,13 @@ each one publishes the SHA-256 of its assets.
   and a light theme. The Lite window also has the site groups and your own sites.
 
 ### Fixed
+- **iPhone: the tunnel kept every packet in memory.** After about 30 MB of traffic it came close to the 50 MB at
+  which iOS ends a tunnel. Measured on a Mac; not confirmed as a cause of drops on a real phone.
+- **iPhone: the app froze and closed when it was opened or left.** The page redrew itself without pause and kept
+  one processor core fully busy. Came with the settings and log screens.
+- iPhone: switching off while traffic was still arriving could crash the tunnel.
+- Android: a crash when the system restarted protection after the VPN permission had been taken away, a crash
+  when no more connections could be opened, and a one-second freeze when switching off.
 - "Check for updates" in the web-view window always said the check had failed.
 - On a Mac, a changed setting no longer rewrites the network settings, and so no longer asks for the
   password, unless the list of sites really changed.

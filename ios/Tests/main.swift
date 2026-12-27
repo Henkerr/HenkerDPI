@@ -133,12 +133,51 @@ func serve(_ port: Int) {
     print("reshaped \(engine.bypassed) handshakes, peak memory \(u.ru_maxrss / 1_048_576) MB, cpu \(cpu) s")
 }
 
+/// iOS ends a tunnel at 50 MB, so what the system's packet call leaves behind has to go while
+/// the engine runs; and packets still arrive while it is being stopped.
+func packetsAreFreedAndStopIsSafe() {
+    final class Kept: NSObject {
+        nonisolated(unsafe) static var alive = 0
+        static let lock = NSLock()
+        override init() { super.init(); Self.lock.withLock { Self.alive += 1 } }
+        deinit { Self.lock.withLock { Self.alive -= 1 } }
+    }
+    let quic = Packets.udp(1, 1, 2, 443, [1, 2, 3]), answered = DispatchSemaphore(value: 0)
+    let engine = Engine(dns: Dns()) { _ in
+        _ = Unmanaged.passRetained(Kept()).autorelease()
+        answered.signal()
+    }
+    engine.start()
+    for _ in 0..<200 { engine.input([quic]); answered.wait() }
+    usleep(100_000)
+    let left = Kept.lock.withLock { Kept.alive }
+    precondition(left == 0, "\(left) of 200 still in memory")
+    engine.stop()
+
+    let lock = NSLock(), over = DispatchGroup()
+    var current: Engine?, going = true
+    for _ in 0..<4 {
+        DispatchQueue.global().async(group: over) {
+            while lock.withLock({ going }) { lock.withLock { current }?.input([quic]) }
+        }
+    }
+    for _ in 0..<1000 {
+        let e = Engine(dns: Dns()) { _ in }
+        lock.withLock { current = e }
+        e.start(); usleep(200); e.stop()
+    }
+    lock.withLock { going = false }
+    over.wait()
+    print("packets freed, stop under traffic ok")
+}
+
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "serve" {
     serve(Int(CommandLine.arguments[2])!)
 } else {
     unitTests()
     hostileInput()
     serversThatRefuse()
+    packetsAreFreedAndStopIsSafe()
     if CommandLine.arguments.contains("offline") { exit(0) }
     let done = DispatchSemaphore(value: 0)
     Task {

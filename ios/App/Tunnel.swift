@@ -85,13 +85,20 @@ final class Tunnel: ObservableObject {
     /// "Off" is shown only once iOS says the tunnel is down.
     private func update() {
         if busy { return }
+        let now: Phase
         switch manager?.connection.status {
-        case .connected, .reasserting: phase = .on
-        case .connecting: phase = .starting
-        case .disconnecting: phase = .stopping
-        default: phase = .off
+        case .connected, .reasserting: now = .on
+        case .connecting: now = .starting
+        case .disconnecting: now = .stopping
+        default: now = .off
         }
-        if phase != .on { measuring = false; technique = ""; lines = [] }
+        set(\.phase, now)
+        if now != .on { set(\.measuring, false); set(\.technique, ""); set(\.lines, []) }
+    }
+
+    /// Setting a published value draws the page again even when it is the same as before.
+    private func set<T: Equatable>(_ key: ReferenceWritableKeyPath<Tunnel, T>, _ value: T) {
+        if self[keyPath: key] != value { self[keyPath: key] = value }
     }
 
     func refresh() async {
@@ -116,7 +123,7 @@ final class Tunnel: ObservableObject {
         if new != lines { lines = new }
     }
 
-    func forgetLog() { lines = [] }
+    func forgetLog() { set(\.lines, []) }
 
     private func ask(_ message: Data) async -> Data? {
         guard phase == .on, let s = manager?.connection as? NETunnelProviderSession else { return nil }
@@ -128,8 +135,8 @@ final class Tunnel: ObservableObject {
     private func tell(_ message: Data) async {
         let f = String(decoding: await ask(message) ?? Data(), as: UTF8.self).split(separator: " ", omittingEmptySubsequences: false)
         guard f.count == 3, phase == .on else { return }
-        bypassed = Int(f[0]) ?? 0
-        technique = String(f[1])
-        measuring = f[2] == "1"
+        set(\.bypassed, Int(f[0]) ?? 0)
+        set(\.technique, String(f[1]))
+        set(\.measuring, f[2] == "1")
     }
 }
