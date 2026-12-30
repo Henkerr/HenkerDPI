@@ -9,7 +9,7 @@ The window is FRAMELESS (no OS titlebar): the page draws its own min/close chrom
 (bridge.js) and is dragged via a `pywebview-drag-region` strip. It opens sized to
 its one page so the app fills its frame with no black surround.
 """
-import os, sys, json, socket
+import os, sys, json, socket, threading, time
 import webview
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,6 +24,16 @@ SIZES = {"mevcut": (408, 688), "lite": (380, 560)}
 DEFAULT_SIZE = (408, 664)
 
 WIN = None
+
+
+def _destroy_window():
+    time.sleep(0.05)
+    try: WIN.destroy()
+    except Exception: pass
+    # If the window is still there after a moment, end this process anyway:
+    # the core keeps running in the menu bar and nothing else needs this window.
+    time.sleep(3)
+    os._exit(0)
 
 
 def _call(method, *args):
@@ -69,9 +79,12 @@ class Api:
             except Exception: pass
 
     def win_close(self):
+        # Destroying the window from inside a js_api call can deadlock on macOS
+        # (the call waits for the main loop, which waits for the call). Return
+        # first, destroy from another thread, and force the process out if the
+        # window is still alive a moment later.
         if WIN:
-            try: WIN.destroy()
-            except Exception: pass
+            threading.Thread(target=_destroy_window, daemon=True).start()
 
     def win_resize(self, w, h):
         if WIN:

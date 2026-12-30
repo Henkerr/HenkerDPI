@@ -19,6 +19,8 @@ class Options(
         val GROUPS = listOf("discord", "social", "video", "ai", "wiki", "media", "dev", "vpn")
 
         fun prefs(c: Context): SharedPreferences = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        /** Whether the page that explains the VPN permission was accepted. */
+        fun consented(c: Context) = prefs(c).getBoolean("vpnConsent", false)
         fun look(c: Context): String = prefs(c).getString("look", null) ?: "dark"
         fun allSites(c: Context) = prefs(c).getBoolean("allSites", true)
         fun groups(c: Context): Set<String> = prefs(c).getStringSet("groups", null) ?: GROUPS.toSet()

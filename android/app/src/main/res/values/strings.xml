@@ -75,4 +75,9 @@
     <string name="cloudflare" translatable="false">Cloudflare</string>
     <string name="google" translatable="false">Google</string>
     <string name="quad9" translatable="false">Quad9</string>
+    <string name="consent_title">Before you turn it on</string>
+    <string name="consent_text">HenkerDPI Lite needs Android\'s VPN permission (VpnService). With it, the connections of the apps on your phone pass through this app.\n\nWhat it is used for\nThe app splits the first packet of a connection, so that a line that cuts it no longer does.\n\nWhat the app sees\n• The names and IP addresses of the sites your phone connects to. They are shown to you on the Log screen, kept only in memory, and erased when protection goes off.\n• The content of encrypted connections is not opened.\n\nWhat leaves your phone\n• Site names are sent encrypted to Cloudflare, Google or Quad9 to find their addresses. These services see the name and your IP address.\n• If none of them answers, the DNS of your network is used.\n• Short test connections are made to a few well-known sites to find a method that works.\n• Nothing is sent to the people who make this app, and nothing is used for ads.\n\nWhat it is not\nThe VPN starts and ends inside your phone. There is no remote VPN server. It does not hide your IP address and adds no encryption of its own.</string>
+    <string name="consent_yes">I agree, continue</string>
+    <string name="consent_no">Not now</string>
+    <string name="consent_needed">Protection needs your agreement to start.</string>
 </resources>

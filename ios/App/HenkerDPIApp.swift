@@ -27,9 +27,11 @@ struct MainView: View {
     @State private var showsSettings = false
     @State private var showsLog = false
     @Environment(\.scenePhase) private var scene
+    /// Fixed: a clock that starts at `.now` is a new clock each time the page is drawn, and draws it again.
+    private static let clock = Date()
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { time in
+        TimelineView(.periodic(from: Self.clock, by: 1)) { time in
             VStack(spacing: 0) {
                 (Text("HENKER").foregroundColor(.text) + Text("DPI").foregroundColor(.accent))
                     .font(.title2.bold())

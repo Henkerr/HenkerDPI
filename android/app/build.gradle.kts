@@ -8,16 +8,17 @@ val appVersion: String = Regex("""(?m)^APP_VERSION = "([^"]+)"""")
     .find(rootDir.resolve("../config.py").readText())!!.groupValues[1]
 val (major, minor, patch) = appVersion.split(".").map { it.toInt() }
 // Raise for every APK handed out under the same version, 0 to 9.
-val build = 3
+val build = 5
 
 android {
     namespace = "com.henkerr.henkerdpi.lite"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.henkerr.henkerdpi.lite"
+        // Google Play gets its own id (-PappId=com.blakfy.henkerdpi); the APK keeps the original one.
+        applicationId = providers.gradleProperty("appId").getOrElse("com.henkerr.henkerdpi.lite")
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionName = appVersion
         versionCode = (major * 10000 + minor * 100 + patch) * 10 + build
     }

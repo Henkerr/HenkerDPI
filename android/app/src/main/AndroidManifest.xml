@@ -40,6 +40,12 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".ConsentActivity"
+            android:exported="false"
+            android:label="@string/consent_title"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".LogActivity"
             android:exported="false"
             android:label="@string/log"
